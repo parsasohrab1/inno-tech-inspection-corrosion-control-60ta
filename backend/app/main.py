@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import config
 from .db import connect, init_db, scalar
-from .routers import analytics, assets, assistant_reports, auth
+from .routers import analytics, assets, assistant_reports, auth, engineering, integrations, vision
 
 log = logging.getLogger("inspection")
 _state = {"seeding": False, "ready": False}
@@ -63,7 +63,7 @@ def health():
     return {"status": "ok" if _state["ready"] else "seeding", **_state}
 
 
-for r in (auth.router, assets.router, analytics.router, assistant_reports.router):
+for r in (auth.router, assets.router, analytics.router, assistant_reports.router, vision.router, engineering.router, integrations.router):
     app.include_router(r)
 
 if config.FRONTEND_DIR.exists():

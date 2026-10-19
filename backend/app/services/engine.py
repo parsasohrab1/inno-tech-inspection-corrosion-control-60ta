@@ -8,7 +8,7 @@ from email.message import EmailMessage
 
 from .. import config
 from ..db import rows
-from . import risk
+from . import iow, risk
 
 
 def load_histories(conn: sqlite3.Connection, ids: list[str] | None = None) -> dict[str, list[tuple]]:
@@ -56,11 +56,13 @@ def recompute(conn: sqlite3.Connection, ids: list[str] | None = None, alerts: bo
     hist = load_histories(conn, ids)
     nd = load_ndt_summary(conn, ids)
     li = last_inspections(conn)
+    mult = iow.multipliers(conn, ids)
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     n_ok = n_plans = 0
     for eq in eqs:
         eid = eq["equipment_id"]
-        a = risk.assess(eq, hist.get(eid, []), nd.get(eid, {}), last_inspection=li.get(eid))
+        a = risk.assess(eq, hist.get(eid, []), nd.get(eid, {}), overrides=({"rate_multiplier": mult[eid]} if eid in mult else None),
+                        last_inspection=li.get(eid))
         if not a:
             continue
         p = a.pop("plan")

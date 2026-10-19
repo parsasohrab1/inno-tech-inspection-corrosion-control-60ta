@@ -172,6 +172,14 @@ def seed(reset: bool = False, n_eq: int | None = None, n_ndt: int | None = None,
 
     # ---- risk / plans / alerts
     res = engine.recompute(conn)
+    from .visual_seed import seed_visual
+    log(f"visual inspections={seed_visual(conn, config.SEED_VISUAL)}")
+    from .eng_seed import seed_engineering
+    log(f"engineering/IOW {seed_engineering(conn)}")
+    engine.recompute(conn)  # اعمال ضریب IOW
+    from . import uav_import
+    if uav_import.DEFAULT_ZIP.exists():
+        uav_import.import_zip(uav_import.DEFAULT_ZIP, verbose=verbose)
     audit.log(conn, "system", "seed", "system", "", {"equipment": n_eq, **res})
     log(f"risk+plans {res} ({time.time() - t0:.1f}s)")
     conn.close()

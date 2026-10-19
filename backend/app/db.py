@@ -14,7 +14,9 @@ CREATE TABLE IF NOT EXISTS equipment(
   equipment_id TEXT PRIMARY KEY, tag TEXT NOT NULL, equipment_type TEXT, material TEXT,
   fluid TEXT, location TEXT, install_date TEXT, design_pressure_bar REAL, design_temp_c REAL,
   nominal_thickness_mm REAL, min_required_thickness_mm REAL, criticality INTEGER, status TEXT,
-  is_deleted INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1
+  is_deleted INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1,
+  diameter_mm REAL, mawp_bar REAL, corrosion_allowance_mm REAL, insulated INTEGER DEFAULT 0,
+  insulation_type TEXT, coating_condition TEXT, climate TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_eq_tag ON equipment(tag);
 CREATE TABLE IF NOT EXISTS inspections(
@@ -58,6 +60,42 @@ CREATE TABLE IF NOT EXISTS alerts(
   created_at TEXT, acknowledged INTEGER NOT NULL DEFAULT 0, acknowledged_by TEXT, kind TEXT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ux_alert ON alerts(equipment_id, kind) WHERE acknowledged=0;
+CREATE TABLE IF NOT EXISTS visual_inspections(
+  image_id TEXT PRIMARY KEY, equipment_id TEXT, source TEXT, file TEXT, captured_at TEXT, width INTEGER, height INTEGER,
+  corrosion_pct REAL, rust_grade INTEGER, patches INTEGER, largest_patch_pct REAL, severity TEXT, description TEXT,
+  quality_flags TEXT, is_synthetic INTEGER NOT NULL DEFAULT 0, review_status TEXT NOT NULL DEFAULT 'pending',
+  reviewed_by TEXT, analyzed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_vis_eq ON visual_inspections(equipment_id);
+CREATE INDEX IF NOT EXISTS ix_vis_grade ON visual_inspections(rust_grade);
+CREATE TABLE IF NOT EXISTS uav_instances(
+  instance_id TEXT PRIMARY KEY, map TEXT NOT NULL, level TEXT NOT NULL, instance INTEGER NOT NULL,
+  n_seeds INTEGER, n_defects INTEGER, mean_spread_px REAL, density_pct REAL, description TEXT,
+  seeds TEXT, defects TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_uav_ml ON uav_instances(map, level);
+CREATE TABLE IF NOT EXISTS uav_network(map TEXT PRIMARY KEY, n_points INTEGER, points TEXT, source TEXT);
+CREATE TABLE IF NOT EXISTS iow_limits(
+  limit_id INTEGER PRIMARY KEY AUTOINCREMENT, equipment_id TEXT NOT NULL, variable TEXT NOT NULL, unit TEXT,
+  crit_low REAL, std_low REAL, std_high REAL, crit_high REAL, info_low REAL, info_high REAL,
+  corrosion_effect TEXT, UNIQUE(equipment_id, variable)
+);
+CREATE TABLE IF NOT EXISTS process_readings(
+  equipment_id TEXT NOT NULL, variable TEXT NOT NULL, ts TEXT NOT NULL, value REAL NOT NULL, source TEXT,
+  PRIMARY KEY(equipment_id, variable, ts)
+);
+CREATE TABLE IF NOT EXISTS integrations(
+  integration_id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE NOT NULL, kind TEXT NOT NULL, direction TEXT NOT NULL,
+  config TEXT NOT NULL DEFAULT '{}', enabled INTEGER NOT NULL DEFAULT 1, last_run TEXT, last_status TEXT, last_message TEXT
+);
+CREATE TABLE IF NOT EXISTS integration_runs(
+  run_id INTEGER PRIMARY KEY AUTOINCREMENT, integration_id INTEGER, started_at TEXT, status TEXT, records_in INTEGER,
+  records_ok INTEGER, message TEXT
+);
+CREATE TABLE IF NOT EXISTS work_orders(
+  wo_id INTEGER PRIMARY KEY AUTOINCREMENT, equipment_id TEXT NOT NULL, integration_id INTEGER, external_id TEXT,
+  description TEXT, priority TEXT, planned_date TEXT, status TEXT, created_at TEXT, created_by TEXT, response TEXT
+);
 CREATE TABLE IF NOT EXISTS audit_log(
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, username TEXT, action TEXT NOT NULL,
   entity TEXT, entity_id TEXT, detail TEXT, prev_hash TEXT, hash TEXT NOT NULL
@@ -82,6 +120,11 @@ def init_db() -> None:
     c = connect()
     try:
         c.executescript(SCHEMA)
+        have = {r[1] for r in c.execute("PRAGMA table_info(equipment)")}
+        for col, typ in (("diameter_mm", "REAL"), ("mawp_bar", "REAL"), ("corrosion_allowance_mm", "REAL"), ("insulated", "INTEGER DEFAULT 0"),
+                         ("insulation_type", "TEXT"), ("coating_condition", "TEXT"), ("climate", "TEXT")):
+            if col not in have:
+                c.execute(f"ALTER TABLE equipment ADD COLUMN {col} {typ}")
         c.commit()
     finally:
         c.close()

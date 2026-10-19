@@ -66,7 +66,7 @@ async function download(path, name) {
 window.dl = guard(download);
 
 /* ------------------------------------------------------------------- shell */
-const NAV = [["dashboard", "داشبورد"], ["equipment", "تجهیزات و پرونده دیجیتال"], ["ndt", "تحلیل NDT (M1)"], ["corrosion", "پیش‌بینی خوردگی (M2)"], ["risk", "ریسک و What-If (M3)"], ["plans", "برنامه بازرسی"],
+const NAV = [["dashboard", "داشبورد"], ["equipment", "تجهیزات و پرونده دیجیتال"], ["ndt", "تحلیل NDT (M1)"], ["engineering", "RBI کمّی · IOW · FFS · CUI"], ["integrations", "اتصال CMMS / DCS"], ["vision", "تصاویر خوردگی و پهپاد"], ["corrosion", "پیش‌بینی خوردگی (M2)"], ["risk", "ریسک و What-If (M3)"], ["plans", "برنامه بازرسی"],
   ["inspections", "ثبت بازرسی و ورود داده"], ["assistant", "دستیار هوشمند"], ["reports", "گزارش‌ها"], ["admin", "ممیزی و مدل‌ها"]];
 
 function render() {
@@ -93,6 +93,42 @@ async function route() {
 }
 window.addEventListener("hashchange", route);
 
+
+/* ---------------------------------------------------------- تصاویر / پهپاد */
+async function loadImgs(root) {
+  root.querySelectorAll("img[data-src]").forEach(async im => {
+    try { const r = await api(im.dataset.src, { raw: true }); if (r.ok) im.src = URL.createObjectURL(await r.blob()); } catch { }
+  });
+}
+const GRADE_COL = g => g <= 2 ? "#b3122b" : g <= 4 ? "#e4572e" : g <= 6 ? "#e0a100" : g <= 8 ? "#9bbf3a" : "#2e9d57";
+const SEV_BADGE = { "بحرانی": "critical", "شدید": "high", "متوسط": "pending", "خفیف": "approved", "ناچیز": "approved", "بدون زنگ": "approved" };
+const LV_FA = { simple: "ساده", average: "متوسط", advanced: "پیشرفته" };
+const SRC_FA = { drone: "پهپاد", handheld: "دوربین دستی", robot: "ربات" };
+function imgCard(w) {
+  return `<div class="card" style="padding:.6rem"><div style="position:relative"><img data-src="/api/vision/images/${w.image_id}/file?overlay=true" alt="" style="width:100%;height:150px;object-fit:cover;border-radius:6px;background:var(--line)">
+    ${w.is_synthetic ? `<span class="badge" style="position:absolute;top:6px;right:6px;background:#555">مصنوعی</span>` : ""}</div>
+    <div class="row" style="margin:.4rem 0 .2rem"><b>${esc(w.tag || w.equipment_id || "—")}</b> ${badge(SEV_BADGE[w.severity] || "pending", w.severity)} <span class="sp"></span><small class="muted">درجه ${nf(w.rust_grade, 0)} · ${nf(w.corrosion_pct, 1)}٪</small></div>
+    <small class="muted">${esc(SRC_FA[w.source] || w.source_fa || "")} · ${jd(w.captured_at)}</small><p style="font-size:12px;margin:.3rem 0 0">${esc(w.description)}</p></div>`;
+}
+function visionSection(v) {
+  const im = v.images, uav = v.uav, mx = Math.max(...v.grades.map(x => x.n), 1);
+  return `<h2 style="margin-top:1.6rem">وضعیت تصاویر بازرسی (خوردگی بصری)</h2>
+  <p class="muted" style="font-size:12px">${esc(v.note)}</p>
+  <div class="grid g4"><div class="card kpi"><div class="v">${nf(im.n, 0)}</div><div class="l">تصویر تحلیل‌شده</div></div><div class="card kpi"><div class="v">${nf(im.avg_pct, 1)}٪</div><div class="l">میانگین پوشش زنگ</div></div>
+    <div class="card kpi bad"><div class="v">${nf(im.severe, 0)}</div><div class="l">شدید/بحرانی (درجه ≤ ۴)</div></div><div class="card kpi warn"><div class="v">${nf(im.pending, 0)}</div><div class="l">منتظر تأیید کارشناس</div></div></div>
+  <div class="grid g2" style="margin-top:1rem"><div class="card"><h3>توزیع درجه زنگ‌زدگی (ASTM D610؛ ۱۰ = سالم)</h3>
+    ${v.grades.map(g => `<div class="hbar"><span>درجه ${nf(g.g, 0)}</span><div class="bar"><i style="width:${g.n / mx * 100}%;background:${GRADE_COL(g.g)}"></i></div><b>${nf(g.n, 0)}</b></div>`).join("")}</div>
+    <div class="card"><h3>به تفکیک منبع تصویر</h3>${table(["منبع", "تعداد", "میانگین پوشش زنگ"], v.sources.map(s => ({ cells: [esc(s.source_fa), nf(s.n, 0), nf(s.avg_pct, 1) + "٪"] })))}
+    <h3 style="margin-top:1rem">شدت</h3><div class="row">${v.severity.map(s => `<span>${badge(SEV_BADGE[s.severity] || "pending", s.severity)} ${nf(s.n, 0)}</span>`).join(" ")}</div></div></div>
+  <h3 style="margin-top:1rem">بدترین تصاویر و توصیف آن‌ها <a href="#/vision" style="font-size:12px">(همه تصاویر)</a></h3>
+  <div class="grid g4" id="worstImgs">${v.worst.map(imgCard).join("")}</div>
+  <div class="card" style="margin-top:1rem"><h3>داده پهپاد: سناریوهای انتشار خوردگی روی شبکه لوله (${nf(uav.instances, 0)} سناریو)</h3>
+    <p class="muted" style="font-size:12px">${esc(uav.source)}</p>
+    ${table(["نقشه", "سطح", "سناریو", "میانگین عیب", "میانگین هسته", "میانگین فاصله تا هسته (px)", "تراکم عیب"], uav.by_group.map(g => ({ cells: [esc(g.map), LV_FA[g.level], nf(g.instances, 0), nf(g.avg_defects, 1), nf(g.avg_seeds, 1), nf(g.avg_spread, 1), nf(g.avg_density, 1) + "٪"] })))}
+    <div class="grid g4" style="margin-top:1rem">${uav.samples.map(s => `<div><img data-src="/api/uav/instances/${encodeURIComponent(s.instance_id).replace(/%2F/g, "/")}/map.png" alt="" style="width:100%;border-radius:6px;border:1px solid var(--line);background:var(--line);aspect-ratio:1"><small class="muted">${esc(s.map)} · ${LV_FA[s.level]} · ${nf(s.n_defects, 0)} عیب</small></div>`).join("")}</div>
+    <small class="muted">خاکستری: شبکه لوله · قرمز: نقاط عیب · حلقه زرد: هسته آغازین خوردگی</small></div>`;
+}
+
 /* ------------------------------------------------------------------- pages */
 const PAGES = {};
 PAGES.dashboard = async m => {
@@ -108,7 +144,8 @@ PAGES.dashboard = async m => {
     <div class="card"><h3>عیوب شناسایی‌شده</h3>${hbars(d.defects, "defect_type", "n", "#e4572e")}</div>
     <div class="card"><h3>۱۰ تجهیز پرریسک</h3>${table(["تگ", "نوع", "ریسک", "سطح", "عمر (سال)"], d.top_risk.map(r => ({ id: r.equipment_id, cells: [esc(r.tag), esc(r.equipment_type), nf(r.risk_score, 0), lvBadge(r.risk_level), nf(r.remaining_life_years, 1)] })), { click: 1, attr: r => `onclick="location.hash='#/eq/${r.id}'"` })}</div>
     <div class="card"><h3>هشدارهای باز</h3>${d.alerts.map(a => `<div style="margin:.4rem 0">${badge(a.severity, a.severity === "critical" ? "بحرانی" : "بالا")} <a href="#/eq/${a.equipment_id}">${esc(a.message)}</a> ${can("recompute") ? `<a onclick="ack(${a.alert_id})" title="تأیید">✔</a>` : ""}</div>`).join("") || "<p class='muted'>هشداری نیست</p>"}</div>
-  </div>`;
+  </div><div id="visSec"></div>`;
+  try { const v = await api("/api/vision/summary"); if (v.images.n || v.uav.instances) { $("#visSec").innerHTML = visionSection(v); loadImgs($("#visSec")); } } catch { }
 };
 window.ack = guard(async id => { await api(`/api/alerts/${id}/ack`, { method: "POST" }); toast("هشدار تأیید شد"); route(); });
 
@@ -178,9 +215,121 @@ PAGES.eq = async (m, id, tab = "overview") => {
     $("#wb").onclick = guard(async () => { const r = await api("/api/risk/what-if", { method: "POST", body: { equipment_id: id, scenarios: [{ name: "سناریوی کاربر", rate_multiplier: +$("#wm").value, temp_delta: +$("#wt").value, pressure_delta: +$("#wp").value, inspection_delay_months: +$("#wd").value }] } });
       $("#wr").innerHTML = table(["سناریو", "ریسک", "سطح", "عمر باقیمانده", "نرخ", "P(۵ساله)", "بازرسی بعدی", "Δ ریسک"], r.results.map(x => ({ cells: [esc(x.name), nf(x.risk_score, 1), lvBadge(x.risk_level), nf(x.remaining_life_years, 1), nf(x.corrosion_rate_mm_per_year, 3), pct(x.p_critical_5y), jd(x.plan.recommended_date), x.delta_risk == null ? "—" : nf(x.delta_risk, 1)] }))); });
   }
-  if (tab === "images") { T.innerHTML = `<div class="card"><div class="row" id="imgs">${d.images.map(i => `<figure style="margin:0"><img data-id="${i.image_id}" width="120" height="120" alt=""><figcaption class="muted">${i.label}</figcaption></figure>`).join("") || "<p class='muted'>تصویری ثبت نشده</p>"}</div></div>`;
-    document.querySelectorAll("#imgs img").forEach(async im => { const r = await api("/api/images/" + im.dataset.id, { raw: true }); if (r.ok) im.src = URL.createObjectURL(await r.blob()); }); }
+  if (tab === "images") {
+    const vi = await api(`/api/vision/images?equipment_id=${id}&page_size=12&sort=new`);
+    T.innerHTML = `<div class="card"><h3>تصاویر بازرسی چشمی و پهپاد</h3><div class="grid g4">${vi.items.map(imgCard).join("") || "<p class='muted'>تصویری برای این تجهیز ثبت نشده — از «تصاویر خوردگی و پهپاد» بارگذاری کنید</p>"}</div></div>`;
+    loadImgs(T);
+  }
 };
+
+
+PAGES.vision = async m => {
+  const st = PAGES._vs = PAGES._vs || { max_grade: "", source: "", page: 1 };
+  const qs = new URLSearchParams({ page: st.page, page_size: 12, sort: "worst", ...Object.fromEntries(["max_grade", "source"].filter(k => st[k]).map(k => [k, st[k]])) });
+  const r = await api("/api/vision/images?" + qs);
+  m.innerHTML = `<h2>تحلیل تصاویر خوردگی (بازرسی چشمی / پهپاد / ربات)</h2><div class="grid g2">
+  <div class="card"><h3>تحلیل تصویر جدید</h3><div class="row"><input type="file" id="vf" accept="image/*"><label>منبع<select id="vsrc"><option value="drone">پهپاد</option><option value="handheld">دوربین دستی</option><option value="robot">ربات</option></select></label>
+    <label>تجهیز (برای ذخیره)<input id="veq" placeholder="EQ-000001"></label></div>
+    <div class="row"><button id="vb" ${can("ndt") ? "" : "disabled"}>تحلیل</button><label style="flex-direction:row;align-items:center;gap:.4rem"><input type="checkbox" id="vsave"> ذخیره در پرونده تجهیز</label></div><div id="vr"></div></div>
+  <div class="card"><h3>روش و محدودیت</h3><p class="muted" style="font-size:13px">قطعه‌بندی رنگی (HSV) برای شناسایی زنگ، سپس محاسبه درصد پوشش، تعداد لکه‌ها و درجه ASTM D610 (۱۰ = بدون زنگ … ۱ = بیش از ۵۰٪). روی تصاویر مصنوعی با ماسک مرجع IoU≈۰٫۸۵ دارد؛ <b>روی عکس‌های واقعی اعتبارسنجی نشده</b> و به نور، سایه و رنگ سطح (رنگ نارنجی/قهوه‌ای غیرزنگ) حساس است. خروجی پیشنهادی است و نیاز به تأیید کارشناس دارد.</p></div></div>
+  <div class="row" style="margin-top:1rem"><h3 style="margin:0">گالری (بدترین ابتدا) — ${nf(r.total, 0)} تصویر</h3><span class="sp"></span>
+    <label>حداکثر درجه<select id="fg"><option value="">همه</option>${[2, 4, 6, 8].map(g => `<option value="${g}" ${st.max_grade == g ? "selected" : ""}>≤ ${g}</option>`).join("")}</select></label>
+    <label>منبع<select id="fs2"><option value="">همه</option>${[["drone", "پهپاد"], ["handheld", "دستی"], ["robot", "ربات"]].map(([v, t]) => `<option value="${v}" ${st.source === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+    <button class="sec" ${st.page <= 1 ? "disabled" : ""} id="vp">قبلی</button><button class="sec" ${st.page * 12 >= r.total ? "disabled" : ""} id="vn">بعدی</button></div>
+  <div class="grid g4" id="gal">${r.items.map(imgCard).join("")}</div>`;
+  loadImgs($("#gal"));
+  $("#fg").onchange = e => { st.max_grade = e.target.value; st.page = 1; route(); }; $("#fs2").onchange = e => { st.source = e.target.value; st.page = 1; route(); };
+  $("#vp").onclick = () => { st.page--; route(); }; $("#vn").onclick = () => { st.page++; route(); };
+  $("#vb").onclick = guard(async () => { const f = $("#vf").files[0]; if (!f) return toast("تصویر را انتخاب کنید", true); const fd = new FormData(); fd.append("file", f); fd.append("source", $("#vsrc").value);
+    if ($("#vsave").checked) { fd.append("save", "true"); fd.append("equipment_id", $("#veq").value.trim()); } $("#vb").disabled = true;
+    try { const a = await api("/api/vision/analyze", { method: "POST", body: fd });
+      $("#vr").innerHTML = `<p>${badge(SEV_BADGE[a.severity] || "pending", a.severity)} پوشش زنگ <b>${nf(a.corrosion_pct, 2)}٪</b> · درجه <b>${nf(a.rust_grade, 0)}</b> · ${nf(a.patches, 0)} لکه ${a.image_id ? `· ذخیره شد: ${a.image_id}` : ""}</p><p>${esc(a.description)}</p>`;
+      if (a.image_id) { $("#vr").insertAdjacentHTML("beforeend", `<img data-src="/api/vision/images/${a.image_id}/file?overlay=true" style="max-width:100%;border-radius:6px">`); loadImgs($("#vr")); } else { $("#vr").insertAdjacentHTML("beforeend", `<img src="${URL.createObjectURL(f)}" style="max-width:100%;border-radius:6px">`); }
+    } finally { $("#vb").disabled = false; } });
+};
+
+
+/* ------------------------------------------------- مهندسی پیشرفته / اتصالات */
+const DISC = t => `<p class="muted" style="font-size:12px;border-right:3px solid var(--warn);padding-right:.6rem">${t}</p>`;
+const IOWLV = { critical: ["critical", "بحرانی"], standard: ["high", "استاندارد"], informational: ["pending", "اطلاعاتی"], normal: ["approved", "عادی"] };
+const RCLS = { "High": "critical", "Medium-High": "high", "Medium": "pending", "Low": "approved" };
+
+PAGES.engineering = async (m, tab = "iow") => {
+  const tabs = [["iow", "IOW (API 584)"], ["rbi", "RBI کمّی (API 581)"], ["ffs", "FFS (API 579) و CUI"]];
+  m.innerHTML = `<h2>مهندسی پیشرفته یکپارچگی</h2><div class="tabs">${tabs.map(([k, t]) => `<a class="${k === tab ? "on" : ""}" href="#/engineering/${k}">${t}</a>`).join("")}</div><div id="etab"></div>`;
+  const T = $("#etab");
+  if (tab === "iow") {
+    const r = await api("/api/iow/status?limit=60");
+    T.innerHTML = DISC("حدود IOW پیش‌فرض نمونه‌اند و باید توسط مهندس خوردگی/فرایند برای هر مدار تعیین و تأیید شوند. داده فرایندی نمایش‌داده‌شده در این نسخه مصنوعی است (برچسب منبع: synthetic) مگر آنکه از DCS/Historian دریافت شده باشد.") +
+      `<div class="grid g4">${Object.entries(r.counts).map(([k, n]) => `<div class="card kpi ${k === "critical" ? "bad" : k === "standard" ? "warn" : ""}"><div class="v">${nf(n, 0)}</div><div class="l">${IOWLV[k][1]}</div></div>`).join("")}</div>
+      <div class="card" style="margin-top:1rem"><div class="row"><h3 style="margin:0">تجهیزات تحت پایش (${nf(r.monitored_equipment, 0)})</h3><span class="sp"></span>${can("recompute") ? `<button class="sec" id="iev">ارزیابی مجدد و به‌روزرسانی ریسک</button>` : ""}</div>
+      ${table(["تجهیز", "نوع", "وضعیت", "ضریب شتاب خوردگی", "متغیرهای خارج از حد"], r.items.map(i => ({ id: i.equipment_id, cells: [`<b>${esc(i.tag)}</b>`, esc(i.equipment_type), badge(...IOWLV[i.level]), nf(i.multiplier, 2) + "×",
+        i.variables.map(v => `${esc(v.variable)}=${nf(v.latest, 1)} ${badge(...IOWLV[v.level])}`).join(" ")] })), { click: 1, attr: r => `onclick="iowDetail('${r.id}')"` })}</div><div id="iowd"></div>`;
+    if ($("#iev")) $("#iev").onclick = guard(async () => { $("#iev").disabled = true; const x = await api("/api/iow/evaluate", { method: "POST" }); toast(`${x.excursions} تجهیز دارای خروج از حد؛ ${x.assessed} ارزیابی به‌روز شد`); route(); });
+  }
+  if (tab === "rbi") {
+    const r = await api("/api/rbi581/ranking?limit=40");
+    T.innerHTML = DISC(esc(r.disclaimer) + " ضرایب جدول‌ها پارامتریک/نماینده‌اند؛ جداول رسمی (دارای مجوز) را در data/config/rbi581_tables.json قرار دهید.") +
+      `<div class="grid g4"><div class="card kpi"><div class="v">${nf(r.total, 0)}</div><div class="l">تجهیز ارزیابی‌شده</div></div>${Object.entries(r.by_class).map(([k, n]) => `<div class="card kpi"><div class="v">${nf(n, 0)}</div><div class="l">${badge(RCLS[k] || "pending", k)}</div></div>`).join("")}
+      <div class="card kpi"><div class="v">${r.spearman_vs_semi_quantitative ?? "—"}</div><div class="l">همبستگی رتبه با ریسک نیمه‌کمّی (Spearman)</div></div></div>
+      <div class="card" style="margin-top:1rem"><h3>رتبه‌بندی بر اساس ریسک مالی (${esc(r.currency)} در سال)</h3>${table(["#", "تگ", "نوع", "Art", "Df", "دسته Pf", "دسته CoF", "مساحت (ft²)", "ریسک / سال", "کلاس", "سال تا ریسک هدف"], r.items.map(i => ({ id: i.equipment_id,
+        cells: [i.rank, `<b>${esc(i.tag)}</b>`, esc(i.equipment_type), nf(i.art, 2), nf(i.df, 1), i.pf_category, i.cof_category, nf(i.area_ft2, 0), nf(i.risk_per_year, 0), badge(RCLS[i.risk_class] || "pending", i.risk_class), i.years_to_target == null ? ">۱۰" : nf(i.years_to_target, 0)] })), { click: 1, attr: r => `onclick="rbiDetail('${r.id}')"` })}</div><div id="rbid"></div>`;
+  }
+  if (tab === "ffs") {
+    const top = await api("/api/risk/ranking?limit=40");
+    T.innerHTML = DISC("FFS: غربالگری سطح ۱/۲ شبیه API 579-1 (Folias) — جایگزین ارزیابی گواهی‌شده توسط مهندس صلاحیت‌دار نیست. CUI: امتیازدهی غربالگری بر پایه دما، عایق، پوشش، اقلیم و سن.") +
+      `<div class="card"><div class="row"><label>تجهیز<select id="fe">${top.items.map(i => `<option value="${i.equipment_id}">${esc(i.tag)} — ${esc(i.equipment_id)}</option>`).join("")}</select></label>
+      <label>طول عیب s (mm)<input id="fs" type="number" placeholder="پیش‌فرض ۱۰۰" style="width:110px"></label><label>FCA (mm)<input id="ff" type="number" step=".1" style="width:90px"></label>
+      <label>قطر داخلی D (mm)<input id="fd" type="number" style="width:110px"></label><label>MAWP (bar)<input id="fm" type="number" style="width:90px"></label><button id="fb">ارزیابی FFS + CUI</button></div><div id="fr"></div></div>`;
+    $("#fb").onclick = guard(async () => {
+      const id = $("#fe").value, num = x => $(x).value === "" ? null : +$(x).value;
+      const [f, c] = await Promise.all([api("/api/ffs/" + id, { method: "POST", body: { s_mm: num("#fs"), fca_mm: num("#ff"), d_mm: num("#fd"), mawp_bar: num("#fm") } }), api("/api/cui/" + id)]);
+      const L = f.local_thin_area, g = f.general_metal_loss;
+      $("#fr").innerHTML = `<div class="grid g2" style="margin-top:1rem"><div class="card"><h3>FFS — ${badge(f.verdict.startsWith("پذیرفتنی") ? "approved" : "critical", f.verdict)}</h3>
+        <dl class="kv"><dt>RSF</dt><dd>${nf(L.rsf, 3)} (مجاز ≥ ${L.rsf_allowable})</dd><dt>R_t</dt><dd>${nf(L.rt, 3)}</dd><dt>λ / M_t</dt><dd>${nf(L.lambda, 2)} / ${nf(L.mt, 2)}</dd>
+        <dt>حداقل ضخامت سطح ۱</dt><dd>${L.level1_ok ? "✔" : "✖"} (کف ${nf(L.level1_floor_mm, 1)} mm)</dd><dt>تلفات عمومی (۵ سال)</dt><dd>${g.acceptable ? "✔" : "✖"}</dd>
+        <dt>MAWP کاهش‌یافته</dt><dd>${f.mawp_reduced_bar == null ? "—" : nf(f.mawp_reduced_bar, 1) + " bar"}</dd><dt>عمر باقیمانده عیب</dt><dd>${nf(f.remaining_life_years, 1)} سال</dd></dl>
+        ${f.assumptions.map(a => `<p class="muted" style="font-size:12px">⚠ ${esc(a)}</p>`).join("")}</div>
+        <div class="card"><h3>CUI — ${c.applicable ? badge(c.level === "High" ? "critical" : c.level === "Medium" ? "pending" : "approved", c.level_fa) + " " + nf(c.score, 0) + "/۱۰۰" : "مصداق ندارد"}</h3>
+        ${c.applicable ? `<p>${esc(c.mechanism)}</p><dl class="kv">${Object.entries(c.factors).map(([k, v]) => `<dt>${k}</dt><dd>${nf(v, 2)}</dd>`).join("")}</dl><p>${esc(c.recommendation)}</p>` : `<p class="muted">${esc(c.reason)}</p>`}</div></div>`;
+    });
+  }
+};
+window.iowDetail = guard(async id => {
+  const d = await api("/api/iow/" + id), ev = d.evaluation.filter(e => e.status === "ok"), t = x => new Date(x).getTime();
+  $("#iowd").innerHTML = `<div class="card" style="margin-top:1rem"><h3>${esc(id)} — جزئیات IOW (ضریب خوردگی ${nf(d.corrosion_multiplier, 2)}×)</h3><div class="grid g2">${ev.map(e => `<div><b>${esc(e.variable)}</b> (${esc(e.unit || "")}) ${badge(...IOWLV[e.level])}
+    <small class="muted">حد استاندارد: ${e.std_low ?? "—"} … ${e.std_high ?? "—"} · بحرانی: ${e.crit_low ?? "—"} … ${e.crit_high ?? "—"}</small>
+    ${lineChart({ series: [{ pts: (d.series[e.variable] || []).map(p => [t(p[0]), p[1]]), color: "#0b4f6c" }], hline: e.std_high != null ? { y: e.std_high, label: "حد استاندارد" } : (e.std_low != null ? { y: e.std_low, label: "حد استاندارد" } : null), h: 200 })}</div>`).join("")}</div>
+    <p class="muted" style="font-size:12px">${esc(d.note)}</p></div>`;
+});
+window.rbiDetail = guard(async id => {
+  const a = await api("/api/rbi581/" + id);
+  $("#rbid").innerHTML = `<div class="card" style="margin-top:1rem"><h3>${esc(a.tag)} — ${esc(a.level)}</h3><div class="grid g2"><div><dl class="kv"><dt>اثربخشی بازرسی</dt><dd>${a.inspection_effectiveness} (${a.n_inspections} بازرسی)</dd>
+    <dt>Art / Df</dt><dd>${nf(a.thinning.art, 2)} / ${nf(a.thinning.df, 1)}</dd><dt>Pf</dt><dd>${a.pf.toExponential(2)} در سال</dd><dt>پیامد</dt><dd>${nf(a.consequence.area_ft2, 0)} ft² (${a.consequence.cof_category}) · ${nf(a.consequence.financial, 0)}</dd>
+    <dt>ریسک</dt><dd>${nf(a.risk_per_year, 0)} / سال — ${badge(RCLS[a.risk_class] || "pending", a.risk_class)}</dd><dt>بازرسی پیشنهادی</dt><dd>${a.recommended_inspection_within_years == null ? "فراتر از افق" : "ظرف " + nf(a.recommended_inspection_within_years, 1) + " سال"}</dd></dl></div>
+    <div>${lineChart({ series: [{ pts: a.curve.map(c => [c.years * 1000, c.risk_per_year]), color: "#b3122b", dots: true }], hline: { y: a.target_risk_per_year, label: "ریسک هدف" }, xdate: false, h: 220, yLabel: "ریسک/سال" })}<small class="muted">محور افقی: سال از امروز</small></div></div>
+    <p class="muted" style="font-size:12px">${esc(a.disclaimer)}</p></div>`;
+});
+
+PAGES.integrations = async m => {
+  const mgr = ["manager", "asset", "admin"].includes(S.user.role);
+  if (!mgr) { m.innerHTML = "<p class='err'>دسترسی ندارید</p>"; return; }
+  const [kinds, list, wos] = await Promise.all([api("/api/integrations/kinds"), api("/api/integrations"), api("/api/cmms/work-orders")]);
+  m.innerHTML = `<h2>اتصال به CMMS / ERP / DCS</h2>${DISC("آداپتورها فقط با سرور ساختگی و فایل/SQLite تست شده‌اند؛ روی SAP/Maximo/PI/OPC UA واقعی تست نشده‌اند و نگاشت فیلدها باید در هر استقرار تنظیم و آزمون شود. اسرار فقط از متغیر محیطی (auth_env) خوانده می‌شوند.")}
+  <div class="card"><h3>اتصال‌های تعریف‌شده</h3>${table(["نام", "نوع", "جهت", "فعال", "آخرین اجرا", "وضعیت", ""], list.map(i => ({ cells: [`<b>${esc(i.name)}</b>`, esc(i.kind), i.direction_fa, i.enabled ? "✔" : "—", i.last_run ? jd(i.last_run) : "—",
+    i.last_status ? badge(i.last_status === "ok" ? "approved" : "critical", i.last_status) + " " + esc(i.last_message || "") : "—", i.direction === "inbound" ? `<a onclick="runInt(${i.integration_id})">اجرا</a>` : ""] })))}</div>
+  <div class="grid g2" style="margin-top:1rem"><div class="card"><h3>انواع پشتیبانی‌شده</h3>${table(["نوع", "جهت", "توضیح", "کلیدهای الزامی config"], kinds.map(k => ({ cells: [k.kind, k.direction === "inbound" ? "ورودی" : "خروجی", esc(k.description), esc(k.required_config.join("، "))] })))}</div>
+  <div class="card"><h3>ایجاد اتصال (فقط مدیر سیستم)</h3><label>نام<input id="in_n"></label><label>نوع<select id="in_k">${kinds.map(k => `<option>${k.kind}</option>`).join("")}</select></label>
+    <label>config (JSON؛ بدون گذرواژه — از auth_env استفاده کنید)<textarea id="in_c" rows="6" placeholder='{"url":"https://...","records_path":"d.results","target":"inspections","columns":{"Equnr":"equipment_id","Date":"inspection_date"},"auth_env":"SAP_TOKEN"}'></textarea></label>
+    <div class="row" style="margin-top:.5rem"><button id="in_b" ${S.user.role === "admin" ? "" : "disabled"}>ایجاد</button></div>
+    <p class="muted" style="font-size:12px">Push داده فرایندی: <code>POST /api/integrations/process-data</code> با هدر <code>X-API-Key</code> (متغیر INTEGRATION_API_KEY).</p></div></div>
+  <div class="card" style="margin-top:1rem"><h3>دستورهای کار ثبت‌شده</h3>${table(["#", "تجهیز", "شرح", "اولویت", "تاریخ برنامه", "وضعیت", "شناسه خارجی"], wos.map(w => ({ cells: [w.wo_id, esc(w.tag), esc(w.description), badge(w.priority), jd(w.planned_date), badge(w.status === "dry_run" ? "pending" : "approved", w.status), esc(w.external_id || "—")] })))}
+    <small class="muted">ایجاد دستور کار از صفحه «برنامه بازرسی» یا API: <code>POST /api/cmms/work-orders</code></small></div>`;
+  $("#in_b").onclick = guard(async () => { let cfg; try { cfg = JSON.parse($("#in_c").value || "{}"); } catch { return toast("JSON نامعتبر است", true); }
+    await api("/api/integrations", { method: "POST", body: { name: $("#in_n").value.trim(), kind: $("#in_k").value, config: cfg } }); toast("ایجاد شد"); route(); });
+};
+window.runInt = guard(async id => { const r = await api(`/api/integrations/${id}/run`, { method: "POST" }); toast(`${r.status}: ${r.message}`, r.status !== "ok"); route(); });
+window.mkWO = guard(async id => { const r = await api("/api/cmms/work-orders", { method: "POST", body: { equipment_id: id } }); toast(r.status === "dry_run" ? "پیش‌نمایش دستور کار ثبت شد (اتصال CMMS تنظیم نشده)" : `دستور کار ${r.status}: ${r.external_id || ""}`); route(); });
 
 /* NDT */
 PAGES.ndt = async (m, ndtId) => {
@@ -245,7 +394,7 @@ PAGES.plans = async m => {
   <label>وضعیت<select id="fs"><option value="">همه</option>${[["proposed", "پیشنهادی"], ["scheduled", "زمان‌بندی‌شده"], ["done", "انجام‌شده"]].map(([v, t]) => `<option value="${v}" ${st.plan_status === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
   ${r.by_priority.map(b => `<span>${badge(b.priority)} ${nf(b.n, 0)} (معوق ${nf(b.overdue, 0)})</span>`).join(" ")}</div>
   <div class="card">${table(["اولویت", "تگ", "نوع", "تاریخ پیشنهادی", "روش", "ریسک", "عمر", "مبنا", "وضعیت", ""], r.items.map(p => ({ cells: [badge(p.priority), `<a href="#/eq/${p.equipment_id}">${esc(p.tag)}</a>`, esc(p.equipment_type), jd(p.recommended_date) + (p.overdue ? ` ${badge("Reject", "معوق")}` : ""), esc(p.recommended_method), nf(p.risk_score, 0), nf(p.remaining_life_years, 1), esc(p.standard), esc(p.plan_status),
-    can("plan") && p.plan_status === "proposed" ? `<a onclick="sch('${p.equipment_id}','scheduled')">زمان‌بندی</a>` : can("plan") && p.plan_status === "scheduled" ? `<a onclick="sch('${p.equipment_id}','done')">انجام شد</a>` : ""] })))}</div>`;
+    can("plan") && p.plan_status === "proposed" ? `<a onclick="sch('${p.equipment_id}','scheduled')">زمان‌بندی</a> · <a onclick="mkWO('${p.equipment_id}')">دستور کار</a>` : can("plan") && p.plan_status === "scheduled" ? `<a onclick="sch('${p.equipment_id}','done')">انجام شد</a>` : ""] })))}</div>`;
   [["fp", "priority"], ["fo", "overdue"], ["fs", "plan_status"]].forEach(([id, k]) => $("#" + id).onchange = e => { st[k] = e.target.value; route(); });
 };
 window.sch = guard(async (id, s) => { await api("/api/plans/" + id, { method: "PATCH", body: { plan_status: s } }); toast("به‌روز شد"); route(); });

@@ -211,3 +211,58 @@ def test_normalize_and_validate_tools():
     assert data_quality(eq, th)["equipment"] == len(eq)
     v = corrosion_validation(eq, th)
     assert v["n"] > 0 and v["beats_baseline"]
+
+
+def test_vision_analyzer_accuracy():
+    import numpy as np
+    from app.services import vision
+    rng = np.random.default_rng(21)
+    ious, grade_ok = [], []
+    for t in (0, 1, 3, 8, 15, 30, 50):
+        for _ in range(4):
+            img, gt = vision.synth_photo(rng, t)
+            r = vision.analyze_corrosion(img)
+            m = r["_mask"]
+            u = (m | gt).sum()
+            ious.append((m & gt).sum() / u if u else 1.0)
+            grade_ok.append(abs(r["rust_grade"] - vision.rust_grade(gt.mean() * 100)) <= 1)
+    assert np.mean(ious) >= 0.7 and np.mean(grade_ok) >= 0.9
+    assert vision.rust_grade(0.005) == 10 and vision.rust_grade(60) == 1
+
+
+def test_vision_api(client, tokens):
+    import numpy as np
+    from PIL import Image
+    from app.services import vision
+    img, _ = vision.synth_photo(np.random.default_rng(3), 20)
+    b = io.BytesIO(); img.save(b, "PNG")
+    eid = client.get("/api/equipment?page_size=1", headers=H(tokens)).json()["items"][0]["equipment_id"]
+    r = client.post("/api/vision/analyze", files={"file": ("p.png", b.getvalue())}, data={"equipment_id": eid, "source": "drone", "save": "true"},
+                    headers=H(tokens, "inspector"))
+    assert r.status_code == 200, r.text
+    a = r.json()
+    assert 10 < a["corrosion_pct"] < 35 and a["rust_grade"] <= 3 and a["description"] and "image_id" in a
+    assert client.post("/api/vision/analyze", files={"file": ("p.png", b"junk")}, headers=H(tokens, "inspector")).status_code == 422
+    assert client.post("/api/vision/analyze", files={"file": ("p.png", b.getvalue())}, headers=H(tokens, "hse")).status_code == 403
+    f = client.get(f"/api/vision/images/{a['image_id']}/file?overlay=true", headers=H(tokens))
+    assert f.status_code == 200 and f.content[:4] == b"\x89PNG"
+    s = client.get("/api/vision/summary", headers=H(tokens)).json()
+    assert s["images"]["n"] >= 26 and s["worst"] and s["worst"][0]["description"]
+    assert client.post(f"/api/vision/images/{a['image_id']}/review", json={"decision": "approve"}, headers=H(tokens, "ndt")).status_code == 200
+
+
+def test_uav_import_and_map(client, tokens, tmp_path):
+    import zipfile
+    from app import uav_import
+    zp = tmp_path / "d.zip"
+    with zipfile.ZipFile(zp, "w") as z:
+        for m in ("map#1", "map#2"):
+            z.writestr(f"data/{m}/{m}_model_nwloc.csv", "x,y\n" + "\n".join(f"{10 + i},{20 + i % 7}" for i in range(60)))
+            for lv in ("simple", "average", "advanced"):
+                z.writestr(f"data/{m}/{lv}/instance1/instance1_defects.csv", "x,y\n12,21\n15,22\n30,25\n")
+                z.writestr(f"data/{m}/{lv}/instance1/instance1_seeds.csv", "x,y\n12,21\n")
+    assert uav_import.import_zip(zp, verbose=False)["instances"] == 6
+    s = client.get("/api/vision/summary", headers=H(tokens)).json()["uav"]
+    assert s["instances"] == 6 and s["by_group"][0]["avg_defects"] == 3
+    r = client.get("/api/uav/instances/map%231/simple/1/map.png", headers=H(tokens))
+    assert r.status_code == 200 and r.content[:4] == b"\x89PNG"
