@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import config
 from .db import connect, init_db, scalar
-from .routers import analytics, assets, assistant_reports, auth, engineering, integrations, vision
+from .routers import analytics, assets, assistant_reports, auth, engineering, integrations, rt, vision
 
 log = logging.getLogger("inspection")
 _state = {"seeding": False, "ready": False}
@@ -26,6 +26,25 @@ def _ensure_data():
         _state.update(seeding=False, ready=True)
 
 
+def _warm_rt():
+    from .routers.rt import validation
+    validation(False, None)
+
+
+def _ensure_rt():
+    """پایگاه‌دادهٔ موجود فاقد رادیوگراف: داده مصنوعی RT را در پس‌زمینه می‌سازد."""
+    from .rt_seed import seed_rt
+    conn = connect()
+    try:
+        _warm_rt()
+        if scalar(conn, "SELECT COUNT(*) FROM rt_films") == 0:
+            seed_rt(conn, config.SEED_RT)
+    except Exception:  # pragma: no cover
+        log.exception("RT seeding failed")
+    finally:
+        conn.close()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
@@ -36,6 +55,10 @@ async def lifespan(app: FastAPI):
         threading.Thread(target=_ensure_data, daemon=True).start()
     else:
         _state["ready"] = True
+        if not empty and config.AUTO_SEED:
+            threading.Thread(target=_ensure_rt, daemon=True).start()
+        elif not empty:
+            threading.Thread(target=_warm_rt, daemon=True).start()
     yield
 
 
@@ -63,7 +86,7 @@ def health():
     return {"status": "ok" if _state["ready"] else "seeding", **_state}
 
 
-for r in (auth.router, assets.router, analytics.router, assistant_reports.router, vision.router, engineering.router, integrations.router):
+for r in (auth.router, assets.router, analytics.router, assistant_reports.router, vision.router, engineering.router, integrations.router, rt.router):
     app.include_router(r)
 
 if config.FRONTEND_DIR.exists():

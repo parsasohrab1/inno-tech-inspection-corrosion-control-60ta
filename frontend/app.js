@@ -66,7 +66,7 @@ async function download(path, name) {
 window.dl = guard(download);
 
 /* ------------------------------------------------------------------- shell */
-const NAV = [["dashboard", "داشبورد"], ["equipment", "تجهیزات و پرونده دیجیتال"], ["ndt", "تحلیل NDT (M1)"], ["engineering", "RBI کمّی · IOW · FFS · CUI"], ["integrations", "اتصال CMMS / DCS"], ["vision", "تصاویر خوردگی و پهپاد"], ["corrosion", "پیش‌بینی خوردگی (M2)"], ["risk", "ریسک و What-If (M3)"], ["plans", "برنامه بازرسی"],
+const NAV = [["dashboard", "داشبورد"], ["equipment", "تجهیزات و پرونده دیجیتال"], ["ndt", "تحلیل NDT (M1)"], ["engineering", "RBI کمّی · IOW · FFS · CUI"], ["integrations", "اتصال CMMS / DCS"], ["interpret", "تفسیر داده‌ها"], ["corrosion", "پیش‌بینی خوردگی (M2)"], ["risk", "ریسک و What-If (M3)"], ["plans", "برنامه بازرسی"],
   ["inspections", "ثبت بازرسی و ورود داده"], ["assistant", "دستیار هوشمند"], ["reports", "گزارش‌ها"], ["admin", "ممیزی و مدل‌ها"]];
 
 function render() {
@@ -144,8 +144,7 @@ PAGES.dashboard = async m => {
     <div class="card"><h3>عیوب شناسایی‌شده</h3>${hbars(d.defects, "defect_type", "n", "#e4572e")}</div>
     <div class="card"><h3>۱۰ تجهیز پرریسک</h3>${table(["تگ", "نوع", "ریسک", "سطح", "عمر (سال)"], d.top_risk.map(r => ({ id: r.equipment_id, cells: [esc(r.tag), esc(r.equipment_type), nf(r.risk_score, 0), lvBadge(r.risk_level), nf(r.remaining_life_years, 1)] })), { click: 1, attr: r => `onclick="location.hash='#/eq/${r.id}'"` })}</div>
     <div class="card"><h3>هشدارهای باز</h3>${d.alerts.map(a => `<div style="margin:.4rem 0">${badge(a.severity, a.severity === "critical" ? "بحرانی" : "بالا")} <a href="#/eq/${a.equipment_id}">${esc(a.message)}</a> ${can("recompute") ? `<a onclick="ack(${a.alert_id})" title="تأیید">✔</a>` : ""}</div>`).join("") || "<p class='muted'>هشداری نیست</p>"}</div>
-  </div><div id="visSec"></div>`;
-  try { const v = await api("/api/vision/summary"); if (v.images.n || v.uav.instances) { $("#visSec").innerHTML = visionSection(v); loadImgs($("#visSec")); } } catch { }
+  </div><div class="card" style="margin-top:1rem"><b>تفسیر داده‌ها</b> — رادیوگرافی RT، تصاویر خوردگی، داده پهپاد و تحلیل تصویر NDT در صفحه <a href="#/interpret">تفسیر داده‌ها</a> گرد آمده‌اند.</div>`;
 };
 window.ack = guard(async id => { await api(`/api/alerts/${id}/ack`, { method: "POST" }); toast("هشدار تأیید شد"); route(); });
 
@@ -223,11 +222,13 @@ PAGES.eq = async (m, id, tab = "overview") => {
 };
 
 
-PAGES.vision = async m => {
+const visionPanel = async m => {
+  try { const v = await api("/api/vision/summary"); if (v.images.n || v.uav.instances) { m.innerHTML = `<div id="visSec">${visionSection(v)}</div><div id="visGal"></div>`; loadImgs($("#visSec")); } else m.innerHTML = `<div id="visGal"></div>`; } catch { m.innerHTML = `<div id="visGal"></div>`; }
+  m = $("#visGal");
   const st = PAGES._vs = PAGES._vs || { max_grade: "", source: "", page: 1 };
   const qs = new URLSearchParams({ page: st.page, page_size: 12, sort: "worst", ...Object.fromEntries(["max_grade", "source"].filter(k => st[k]).map(k => [k, st[k]])) });
   const r = await api("/api/vision/images?" + qs);
-  m.innerHTML = `<h2>تحلیل تصاویر خوردگی (بازرسی چشمی / پهپاد / ربات)</h2><div class="grid g2">
+  m.innerHTML = `<h3 style="margin-top:1.6rem">تحلیل تصویر خوردگی (بازرسی چشمی / پهپاد / ربات)</h3><div class="grid g2">
   <div class="card"><h3>تحلیل تصویر جدید</h3><div class="row"><input type="file" id="vf" accept="image/*"><label>منبع<select id="vsrc"><option value="drone">پهپاد</option><option value="handheld">دوربین دستی</option><option value="robot">ربات</option></select></label>
     <label>تجهیز (برای ذخیره)<input id="veq" placeholder="EQ-000001"></label></div>
     <div class="row"><button id="vb" ${can("ndt") ? "" : "disabled"}>تحلیل</button><label style="flex-direction:row;align-items:center;gap:.4rem"><input type="checkbox" id="vsave"> ذخیره در پرونده تجهیز</label></div><div id="vr"></div></div>
@@ -248,6 +249,108 @@ PAGES.vision = async m => {
     } finally { $("#vb").disabled = false; } });
 };
 
+
+
+/* ------------------------------------------------------- تفسیر داده‌ها */
+PAGES.vision = () => { location.hash = "#/interpret/vision"; };
+const RT_RES = { Accept: ["Accept", "پذیرفته"], Reject: ["Reject", "مردود"], Monitor: ["Monitor", "بازبینی کارشناس"], Retake: ["pending", "تکرار رادیوگرافی"] };
+const RT_VERD = { reject: ["Reject", "رد"], monitor: ["Monitor", "بازبینی"], accept: ["Accept", "قابل‌قبول"] };
+const RT_COL = { crack: "#dc143c", lack_of_fusion: "#ff7800", incomplete_penetration: "#ff7800", slag: "#ffc800", porosity: "#00aaff", cluster_porosity: "#006edc", tungsten: "#be3cff", undercut: "#ff5aa0", unknown: "#969696" };
+const rtBadge = r => badge(...(RT_RES[r] || ["pending", r]));
+const rtState = { result: "", source: "", page: 1 };
+
+function rtResultHtml(a) {
+  const q = a.quality, w = a.weld, seq = a.frames && a.frames.n > 1;
+  return `<div class="row" style="margin-top:.8rem">${rtBadge(a.result)}${a.film_id ? `<span class="ok">· ذخیره شد: ${esc(a.film_id)}${a.ndt_id ? " (رکورد NDT: " + esc(a.ndt_id) + ")" : ""}</span>` : ""}</div>
+  <p>${esc(a.summary)}</p>
+  ${a.overlay ? `<img src="${a.overlay}" alt="" style="max-width:100%;border-radius:6px;border:1px solid var(--line)">` : ""}
+  ${seq ? `<p class="muted" style="font-size:12px">${nf(a.frames.n, 0)} فریم · کاهش نویز با میانگین‌گیری ×${nf(a.frames.noise_reduction, 1)} · اندیکاسیون در هر فریم: ${a.frames.indications_per_frame.join("، ")}<br>${esc(a.frames.note)}</p>` : ""}
+  ${table(["#", "نوع (ISO 6520)", "طول mm", "عرض mm", "نسبت ابعاد", "زاویه با محور جوش", "موقعیت عرضی", "کنتراست σ", "اطمینان", ...(seq ? ["پایداری"] : []), "حکم", "دلیل"],
+    a.indications.map(i => ({ cells: [i.no, `<span style="color:${RT_COL[i.type]}">●</span> ${esc(i.type_fa)} <small class="muted">${esc(i.iso_code)}</small>`, nf(i.length_mm), nf(i.width_mm), nf(i.aspect, 1), nf(i.angle_deg, 0) + "°", nf(i.offset), nf(i.contrast_sigma, 1), pct(i.confidence),
+      ...(seq ? [pct(i.persistence)] : []), badge(...RT_VERD[i.verdict]), `<small>${esc(i.reason)}</small>`] })))}
+  ${a.global_findings.map(g => `<p class="err">⚠ ${esc(g)}</p>`).join("")}
+  <div class="grid g2" style="margin-top:.8rem"><div><h3>کیفیت تصویر</h3><dl class="kv"><dt>نویز (σ)</dt><dd>${nf(q.noise_sigma, 4)}</dd><dt>CNR جوش/فلز پایه</dt><dd>${nf(q.cnr, 1)}</dd><dt>سطح فلز پایه / جوش</dt><dd>${nf(q.base_level, 2)} / ${nf(q.weld_level, 2)}</dd>
+    <dt>کلیپ چگالی</dt><dd>${nf(q.clipped_pct, 1)}٪</dd>${q.od_estimate != null ? `<dt>OD تخمینی</dt><dd>${nf(q.od_estimate)}</dd>` : ""}<dt>طول / عرض نوار جوش</dt><dd>${nf(w.length_mm, 0)} / ${nf(w.width_mm, 1)} mm</dd><dt>سطح تجمعی تخلخل</dt><dd>${nf(a.porosity_area_pct, 1)}٪</dd></dl>
+    ${q.flags.map(f => `<p class="err" style="margin:.2rem 0">⚠ ${esc(f)}</p>`).join("")}<small class="muted">${esc(q.note)}</small></div>
+    <div><h3>پروفایل عرضی چگالی (جوش روشن‌تر)</h3>${lineChart({ series: [{ pts: a.profile.map((v, i) => [i, v]), color: "#0b4f6c" }], w: 420, h: 170, xdate: false })}
+    <small class="muted">معیار پذیرش غربالگری: ${esc(a.criteria.basis)}</small></div></div>`;
+}
+
+async function rtDetail(fid) {
+  const f = await api("/api/rt/films/" + fid), a = f.analysis;
+  $("#rtd").innerHTML = `<div class="card" style="margin-top:1rem"><div class="row"><h3 style="margin:0">${esc(f.film_id)} — ${esc(f.tag || "—")} · جوش ${esc(f.weld_id || "—")} · ${esc(f.source_fa)}</h3><span class="sp"></span>${badge(f.review_status)}
+    ${can("ndt") ? `<button class="sec" onclick="rtReview('${f.film_id}','approve')">✔ تأیید</button><button class="sec" onclick="rtReview('${f.film_id}','reject')">✖ رد/اصلاح</button>` : ""}<button class="sec" onclick="$('#rtd').innerHTML=''">بستن</button></div>
+    ${f.review_comment ? `<p class="muted">توضیح کارشناس (${esc(f.reviewed_by)}): ${esc(f.review_comment)}</p>` : ""}
+    ${f.is_synthetic ? `<p class="muted" style="font-size:12px">⚠ تصویر مصنوعی (دمو)</p>` : ""}
+    <img data-src="/api/rt/films/${f.film_id}/file?overlay=true" alt="" style="max-width:100%;border-radius:6px;background:var(--line);min-height:60px">${rtResultHtml({ ...a, film_id: null, overlay: null })}</div>`;
+  loadImgs($("#rtd")); $("#rtd").scrollIntoView({ behavior: "smooth" });
+}
+window.rtDetail = guard(rtDetail);
+window.rtReview = guard(async (id, decision) => {
+  let result = null;
+  if (decision === "reject") result = prompt("نتیجهٔ اصلاح‌شده توسط بازرس (Accept / Monitor / Reject / Retake) — خالی = بدون تغییر", "") || null;
+  const c = prompt(decision === "approve" ? "توضیح تأیید (اختیاری)" : "دلیل رد/اصلاح (اختیاری)") ?? "";
+  await api(`/api/rt/films/${id}/review`, { method: "POST", body: { decision, comment: c, result } }); toast("ثبت شد"); route();
+});
+
+async function rtPanel(T) {
+  const [s, r, v, recs] = await Promise.all([api("/api/rt/summary"), api(`/api/rt/films?page=${rtState.page}&page_size=12` + (rtState.result ? "&result=" + rtState.result : "") + (rtState.source ? "&source=" + rtState.source : "")),
+    api("/api/rt/validation"), api("/api/ndt/records?method=RT&page_size=12")]);
+  const k = s.rt;
+  T.innerHTML = DISC("تفسیر RT فقط پیشنهادی است و جایگزین بازرس RT سطح ۲/۳ (ISO 9712) نیست. IQI، نشانگرهای موقعیت و OD کالیبره را کارشناس تأیید می‌کند؛ معیارهای پذیرش پارامتریک (مشابه ASME B31.3 جدول 341.3.2) و باید با کد پروژه تطبیق یابند. رادیوگراف‌های «مصنوعی» دمو هستند.") +
+    `<div class="grid g4"><div class="card kpi"><div class="v">${nf(k.n, 0)}</div><div class="l">رادیوگراف / فیلم تفسیرشده</div></div><div class="card kpi bad"><div class="v">${nf(k.reject, 0)}</div><div class="l">مردود</div></div>
+    <div class="card kpi warn"><div class="v">${nf(k.monitor + k.retake, 0)}</div><div class="l">نیازمند بازبینی/تکرار</div></div><div class="card kpi"><div class="v">${nf(k.accept, 0)}</div><div class="l">پذیرفته</div></div>
+    <div class="card kpi warn"><div class="v">${nf(k.pending, 0)}</div><div class="l">منتظر تأیید بازرس</div></div><div class="card kpi"><div class="v">${nf(k.sequences, 0)}</div><div class="l">فیلم/دنباله فریم</div></div></div>
+    <div class="grid g2" style="margin-top:1rem"><div class="card"><h3>تفسیر رادیوگراف یا فیلم جدید</h3>
+      <div class="row"><label>فایل (تصویر، GIF/TIFF چندفریم یا ویدئو)<input type="file" id="rf" accept="image/*,video/*"></label>
+      <label>نوع<select id="rsrc">${Object.entries(s.sources).map(([a, b]) => `<option value="${a}">${b}</option>`).join("")}</select></label></div>
+      <div class="row"><label>اندازه پیکسل (mm)<input id="rpx" type="number" step="0.01" value="0.2" style="width:90px"></label><label>ضخامت جداره (mm)<input id="rwt" type="number" value="10" style="width:90px"></label>
+      <label>تجهیز (برای ذخیره)<input id="req" placeholder="EQ-000001"></label><label>شناسه جوش<input id="rwd" placeholder="W-001" style="width:90px"></label></div>
+      <div class="row"><label style="flex-direction:row;align-items:center;gap:.4rem"><input type="checkbox" id="rvert"> جوش عمودی در تصویر</label><label style="flex-direction:row;align-items:center;gap:.4rem"><input type="checkbox" id="rcal"> اسکن کالیبره (نمایش OD)</label>
+      <label style="flex-direction:row;align-items:center;gap:.4rem"><input type="checkbox" id="rsave"> ذخیره + رکورد NDT</label></div>
+      <div class="row"><button id="rb" ${can("ndt") ? "" : "disabled"}>تفسیر</button></div><div id="rr"></div></div>
+    <div class="card"><h3>روش و اعتبار</h3><p class="muted" style="font-size:13px">۱) تشخیص نوار جوش ۲) تخت‌سازی پروفایل چگالی و برآورد نویز ۳) آستانه‌گذاری اندیکاسیون‌های تیره (حفره، سرباره، ترک، نفوذ ناقص/عدم ذوب) و روشن (تنگستن) ۴) ویژگی‌های شکلی و طبقه‌بندی قاعده‌محور با کد ISO 6520-1 ۵) پذیرش غربالگری. برای فیلم‌های ویدئویی، فریم‌ها هم‌تراز و میانگین‌گیری می‌شوند و «پایداری» هر اندیکاسیون سنجیده می‌شود.</p>
+      <h3>خودآزمایی روی رادیوگراف مصنوعی (${nf(v.images, 0)} تصویر)</h3><p>Recall <b>${nf(v.recall, 3)}</b> · Precision <b>${nf(v.precision, 3)}</b> · دقت نوع عیب ${nf(v.type_accuracy_of_detected, 3)} · هشدار کاذب روی تصاویر سالم ${nf(v.false_alarm_rate_on_clean, 3)}</p>
+      <small class="muted">${esc(v.note)}</small>
+      <h3 style="margin-top:1rem">اندیکاسیون‌ها به تفکیک نوع</h3>${s.by_type.length ? s.by_type.map(t => `<div class="hbar"><span>${esc(t.type_fa)}</span><div class="bar"><i style="width:${t.n / s.by_type[0].n * 100}%;background:${RT_COL[t.type]}"></i></div><b>${nf(t.n, 0)}</b></div>`).join("") : "<p class='muted'>—</p>"}</div></div>
+    <div class="row" style="margin-top:1rem"><h3 style="margin:0">آرشیو رادیوگراف‌ها — ${nf(r.total, 0)} مورد (مردودها ابتدا)</h3><span class="sp"></span>
+      <label>نتیجه<select id="rfr"><option value="">همه</option>${Object.entries(RT_RES).map(([a, b]) => `<option value="${a}" ${rtState.result === a ? "selected" : ""}>${b[1]}</option>`).join("")}</select></label>
+      <label>نوع<select id="rfs"><option value="">همه</option>${Object.entries(s.sources).map(([a, b]) => `<option value="${a}" ${rtState.source === a ? "selected" : ""}>${b}</option>`).join("")}</select></label>
+      <button class="sec" id="rpv" ${rtState.page <= 1 ? "disabled" : ""}>قبلی</button><button class="sec" id="rnx" ${rtState.page * 12 >= r.total ? "disabled" : ""}>بعدی</button></div>
+    <div class="grid g4" id="rgal">${r.items.map(f => `<div class="card" style="padding:.6rem;cursor:pointer" onclick="rtDetail('${f.film_id}')"><img data-src="/api/rt/films/${f.film_id}/file?overlay=true" alt="" style="width:100%;height:110px;object-fit:cover;border-radius:6px;background:var(--line)">
+      <div class="row" style="margin:.4rem 0 .1rem"><b>${esc(f.film_id)}</b> ${rtBadge(f.result)} <span class="sp"></span>${f.is_synthetic ? `<small class="muted">مصنوعی</small>` : ""}</div>
+      <small class="muted">${esc(f.tag || "—")} · ${esc(f.source_fa)}${f.n_frames > 1 ? " · " + nf(f.n_frames, 0) + " فریم" : ""} · ${nf(f.n_indications, 0)} اندیکاسیون · ${badge(f.review_status)}</small></div>`).join("") || "<p class='muted'>موردی نیست</p>"}</div>
+    <div id="rtd"></div>
+    <div class="card" style="margin-top:1rem"><h3>رکوردهای NDT با روش RT (پیوند با پرونده تجهیز)</h3>${table(["شناسه", "تجهیز", "تاریخ", "عیب", "نتیجه", "اطمینان", "وضعیت"], recs.items.map(n => ({ cells: [n.ndt_id, `<a href="#/eq/${n.equipment_id}">${esc(n.tag)}</a>`, jd(n.date), esc(n.defect_type), badge(n.result), nf(n.confidence), badge(n.review_status)] })))}</div>`;
+  loadImgs($("#rgal"));
+  $("#rfr").onchange = e => { rtState.result = e.target.value; rtState.page = 1; route(); }; $("#rfs").onchange = e => { rtState.source = e.target.value; rtState.page = 1; route(); };
+  $("#rpv").onclick = () => { rtState.page--; route(); }; $("#rnx").onclick = () => { rtState.page++; route(); };
+  $("#rb").onclick = guard(async () => {
+    const f = $("#rf").files[0]; if (!f) return toast("فایل را انتخاب کنید", true);
+    const fd = new FormData(); fd.append("file", f); fd.append("source", $("#rsrc").value); fd.append("pixel_mm", $("#rpx").value); fd.append("wall_mm", $("#rwt").value);
+    fd.append("weld_id", $("#rwd").value); fd.append("vertical_weld", $("#rvert").checked); fd.append("calibrated", $("#rcal").checked);
+    if ($("#rsave").checked) { fd.append("save", "true"); fd.append("equipment_id", $("#req").value.trim()); }
+    $("#rb").disabled = true; $("#rr").innerHTML = "<p class='muted'>در حال تفسیر…</p>";
+    try { $("#rr").innerHTML = rtResultHtml(await api("/api/rt/analyze", { method: "POST", body: fd })); } catch (e) { $("#rr").innerHTML = ""; throw e; } finally { $("#rb").disabled = false; }
+  });
+}
+
+async function ndtImgPanel(T) {
+  const s = await api("/api/rt/summary");
+  T.innerHTML = `<div class="grid g2"><div class="card"><h3>تحلیل تصویر بازرسی (سایر روش‌ها)</h3><p class="muted" style="font-size:12px">خط پایه آستانه‌گذاری برای تصاویر خاکستری؛ برای رادیوگرافی جوش از تب «رادیوگرافی و فیلم RT» استفاده کنید.</p>
+    <div class="row"><input type="file" id="imf" accept="image/*"><button id="ib" ${can("ndt") ? "" : "disabled"}>تحلیل تصویر</button></div><div id="ir"></div></div>
+    <div class="card"><h3>داده‌های NDT به تفکیک روش</h3>${table(["روش", "رکورد", "دارای عیب", "منتظر تأیید"], s.ndt_methods.map(m => ({ cells: [esc(m.method), nf(m.n, 0), nf(m.defects, 0), nf(m.pending, 0)] })))}
+    <p class="muted" style="font-size:12px">سیگنال‌های PAUT/ToFD و صف بررسی کارشناس در صفحه <a href="#/ndt">تحلیل NDT (M1)</a> هستند.</p></div></div>`;
+  $("#ib").onclick = guard(async () => { const f = $("#imf").files[0]; if (!f) return toast("تصویر را انتخاب کنید", true); const fd = new FormData(); fd.append("file", f);
+    const r = await api("/api/ndt/analyze-image", { method: "POST", body: fd }); $("#ir").innerHTML = `<p>${badge(r.label === "defect" ? "Reject" : "Accept", r.label_fa)} اطمینان ${pct(r.confidence)} · مساحت روشن ${nf(r.bright_area_px, 0)} px ${r.bbox ? "· کادر " + r.bbox.join(",") : ""}</p>`; });
+}
+
+PAGES.interpret = async (m, tab = "rt") => {
+  const tabs = [["rt", "رادیوگرافی و فیلم RT"], ["vision", "تصاویر خوردگی و پهپاد"], ["ndtimg", "تحلیل تصویر NDT و روش‌ها"]];
+  m.innerHTML = `<h2>تفسیر داده‌ها</h2><div class="tabs">${tabs.map(([k, t]) => `<a class="${k === tab ? "on" : ""}" href="#/interpret/${k}">${t}</a>`).join("")}</div><div id="itab"></div>`;
+  const T = $("#itab");
+  if (tab === "vision") await visionPanel(T); else if (tab === "ndtimg") await ndtImgPanel(T); else await rtPanel(T);
+};
 
 /* ------------------------------------------------- مهندسی پیشرفته / اتصالات */
 const DISC = t => `<p class="muted" style="font-size:12px;border-right:3px solid var(--warn);padding-right:.6rem">${t}</p>`;
@@ -337,7 +440,7 @@ PAGES.ndt = async (m, ndtId) => {
   m.innerHTML = `<h2>تحلیل هوشمند داده‌های بازرسی (M1)</h2><div class="grid g2">
   <div class="card"><h3>تحلیل سیگنال PAUT / ToFD</h3><div class="row"><label>فایل سیگنال (.npy/.csv/.json)<input type="file" id="sf"></label><label>شناسه تجهیز (برای ذخیره)<input id="seq" placeholder="EQ-000001"></label>
     <label>ضخامت جداره (mm)<input id="swt" type="number" value="30" style="width:90px"></label></div><div class="row"><button id="sb" ${can("ndt") ? "" : "disabled"}>تحلیل</button><label style="flex-direction:row;align-items:center;gap:.4rem"><input type="checkbox" id="ssave"> ذخیره به‌عنوان رکورد NDT</label></div><div id="sr"></div></div>
-  <div class="card"><h3>تحلیل تصویر بازرسی</h3><div class="row"><input type="file" id="imf" accept="image/*"><button id="ib" ${can("ndt") ? "" : "disabled"}>تحلیل تصویر</button></div><div id="ir"></div>
+  <div class="card"><h3>تحلیل تصویر، رادیوگرافی و فیلم</h3><p class="muted" style="font-size:13px">تحلیل تصویر بازرسی (و تفسیر رادیوگرافی RT) به صفحه <a href="#/interpret/ndtimg">تفسیر داده‌ها</a> منتقل شد.</p>
     <h3 style="margin-top:1rem">کارت مدل</h3><p class="muted" style="font-size:12px">${esc(card.model)}<br>تشخیص عیب: Precision ${nf(card.detection.precision, 3)} · Recall ${nf(card.detection.recall, 3)}<br>طبقه‌بندی (میانگین): Precision ${nf(card.macro_precision, 3)} · Recall ${nf(card.macro_recall, 3)} (هدف ≥ ۰٫۸۵ / ۰٫۸۰)</p></div></div>
   <div class="card" style="margin-top:1rem"><h3>صف بررسی کارشناس — مرتب‌شده بر اساس اولویت (${nf(q.total_pending, 0)} مورد در انتظار)</h3>${table(["اولویت", "شناسه", "تجهیز", "عیب", "نتیجه", "اطمینان", "سیگنال", "اقدام"], q.items.map(n => ({ cells: [`${badge(n.priority_level)} ${nf(n.priority_score, 0)}`, n.ndt_id, `<a href="#/eq/${n.equipment_id}">${esc(n.tag)}</a>`, `${esc(n.defect_type_fa)}`, badge(n.result), nf(n.confidence), n.signal_file ? `<a href="#/ndt/${n.ndt_id}">نمایش</a>` : "—",
     can("ndt") ? `<a onclick="rv('${n.ndt_id}','approve')">✔ تأیید</a> · <a onclick="rv('${n.ndt_id}','reject')" class="err">✖ رد</a>` : ""] })))}</div>`;
@@ -348,8 +451,6 @@ PAGES.ndt = async (m, ndtId) => {
   $("#sb").onclick = guard(async () => { const f = $("#sf").files[0]; if (!f) return toast("فایل را انتخاب کنید", true); const fd = new FormData(); fd.append("file", f); fd.append("wall_thickness_mm", $("#swt").value);
     if ($("#ssave").checked) { fd.append("save", "true"); fd.append("equipment_id", $("#seq").value); } $("#sb").disabled = true;
     try { $("#sr").innerHTML = show(await api("/api/ndt/analyze", { method: "POST", body: fd })); } finally { $("#sb").disabled = false; } });
-  $("#ib").onclick = guard(async () => { const f = $("#imf").files[0]; if (!f) return toast("تصویر را انتخاب کنید", true); const fd = new FormData(); fd.append("file", f);
-    const r = await api("/api/ndt/analyze-image", { method: "POST", body: fd }); $("#ir").innerHTML = `<p>${badge(r.label === "defect" ? "Reject" : "Accept", r.label_fa)} اطمینان ${pct(r.confidence)} · مساحت روشن ${nf(r.bright_area_px, 0)} px ${r.bbox ? "· کادر " + r.bbox.join(",") : ""}</p>`; });
   if (ndtId) { const r = await api("/api/ndt/" + ndtId); if (r.analysis) { r.analysis.elapsed_s = 0; $("#sr").innerHTML = `<p><b>${esc(r.ndt_id)}</b> — ${esc(r.tag)}</p>` + show(r.analysis); } }
 };
 window.rv = guard(async (id, decision) => { const c = prompt(decision === "approve" ? "توضیح تأیید (اختیاری)" : "دلیل رد (اختیاری)") ?? ""; await api(`/api/ndt/${id}/review`, { method: "POST", body: { decision, comment: c } }); toast("ثبت شد"); route(); });

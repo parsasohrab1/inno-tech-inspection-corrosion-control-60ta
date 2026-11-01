@@ -174,6 +174,8 @@ def seed(reset: bool = False, n_eq: int | None = None, n_ndt: int | None = None,
     res = engine.recompute(conn)
     from .visual_seed import seed_visual
     log(f"visual inspections={seed_visual(conn, config.SEED_VISUAL)}")
+    from .rt_seed import seed_rt
+    log(f"RT radiographs={seed_rt(conn, config.SEED_RT)}")
     from .eng_seed import seed_engineering
     log(f"engineering/IOW {seed_engineering(conn)}")
     engine.recompute(conn)  # اعمال ضریب IOW

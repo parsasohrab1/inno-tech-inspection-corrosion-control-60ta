@@ -75,6 +75,14 @@ CREATE TABLE IF NOT EXISTS uav_instances(
 );
 CREATE INDEX IF NOT EXISTS ix_uav_ml ON uav_instances(map, level);
 CREATE TABLE IF NOT EXISTS uav_network(map TEXT PRIMARY KEY, n_points INTEGER, points TEXT, source TEXT);
+CREATE TABLE IF NOT EXISTS rt_films(
+  film_id TEXT PRIMARY KEY, equipment_id TEXT, weld_id TEXT, source TEXT, file TEXT, captured_at TEXT, width INTEGER, height INTEGER,
+  pixel_mm REAL, wall_mm REAL, n_frames INTEGER DEFAULT 1, n_indications INTEGER, result TEXT, summary TEXT, quality_flags TEXT,
+  analysis TEXT, ground_truth TEXT, is_synthetic INTEGER NOT NULL DEFAULT 0, review_status TEXT NOT NULL DEFAULT 'pending',
+  reviewed_by TEXT, review_comment TEXT, ndt_id TEXT, analyzed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_rt_eq ON rt_films(equipment_id);
+CREATE INDEX IF NOT EXISTS ix_rt_res ON rt_films(result, review_status);
 CREATE TABLE IF NOT EXISTS iow_limits(
   limit_id INTEGER PRIMARY KEY AUTOINCREMENT, equipment_id TEXT NOT NULL, variable TEXT NOT NULL, unit TEXT,
   crit_low REAL, std_low REAL, std_high REAL, crit_high REAL, info_low REAL, info_high REAL,
