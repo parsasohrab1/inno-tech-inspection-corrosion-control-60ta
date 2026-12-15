@@ -75,15 +75,30 @@ python -m pytest        # از ریشه پروژه
 ## مهندسی پیشرفته و اتصالات (غیرگواهی‌شده)
 RBI کمّی با ساختار API 581 (جداول پارامتریک)، IOW (API 584) با ضریب شتاب خوردگی، FFS (غربالگری API 579 Part 4/5) و CUI، و کانکتورهای CMMS/ERP/DCS (SAP OData، Maximo، PI Web API، OPC UA، SQL/CSV، Push) با ایجاد دستور کار از برنامه بازرسی. **فرضیات، محدودیت‌ها و وضعیت آزمون هر آداپتور:** [docs/ENGINEERING.md](docs/ENGINEERING.md). آداپتورها فقط با mock تست شده‌اند و جداول API 581 رسمی نیستند.
 
-## اعتبارسنجی با داده واقعی (مسیر TRL 5)
+## Maturity level 5 evidence (public UT corrosion data)
+
+**Claim:** validated prototype for **thickness forecast** and **remaining-life / health-index inspection prioritization** on public ultrasonic corrosion monitors. **Not** plant deployment, **not** API 581 conformance, **not** PHMSA incident RBI screening (that claim space is reserved for sibling products `techinco-RBI` / `iran-yasa`).
+
+| Item | Detail |
+|---|---|
+| Primary data | Zenodo [13897090](https://doi.org/10.5281/zenodo.13897090) — coastal S355 5 mm steel, ~139 days UT thickness (CC-BY-4.0) |
+| External data | Zenodo [22673386](https://doi.org/10.5281/zenodo.22673386) — WILLOW HarshLab V212/V116 backwall TOF (CC-BY-4.0) |
+| Reproduce | `bash scripts/run_maturity5.sh` (downloads + verifies SHA-256 + writes `results/` + `figures/`) |
+| Headline (from `results/results.json`) | 14-day MAE 0.0053 mm vs persistence 0.0067 mm (n=116; beats baseline); residual-calibrated 90% coverage ≈0.87; predicted vs actual remaining-wall Spearman ρ≈0.78 (n=12); RL/HI urgency vs future margin ρ≈−0.62 / −0.68 |
+| Limits | Coupon / prepitted-plate monitors, not multi-CML plant fleets; screening `t_min` is data-derived; HarshLab short-horizon MAE does **not** beat persistence (reported honestly) |
+
+Manifest with URLs, licence, checksums, download date: `results/data_manifest.json`. Figures: `figures/fig_thickness_forecast.png`, `figures/fig_prioritization_spearman.png`, `figures/fig_external_mae.png`.
+
+## اعتبارسنجی با داده واقعی (ورود پایلوت / نرمال‌سازی)
 ```bash
 cd backend
 python -m app.normalize raw.csv mapping.json thickness.csv          # نگاشت ستون/واحد (CSV, Excel, JSON, SQL)
 python -m app.validate --equipment eq.csv --thickness thickness.csv --ndt ndt.csv --signals DIR
 python -m app.validate --demo                                        # خودآزمایی ابزار روی داده مصنوعی
+python -m app.maturity5                                              # شواهد maturity level 5 روی داده عمومی
 ```
 خروجی `data/validation/validation.md|json` (کیفیت داده، MAE و پوشش بازه، مقایسه با خط پایه، Precision/Recall با برچسب کارشناس). بسته پایلوت: [docs/PILOT](docs/PILOT) (درخواست داده، قرارداد ستون‌ها، برگه ارزیابی کارشناسان).
 
 بنچ‌مارک قابلیتی با Meridium، AVEVA، Cenosco و Gecko: [docs/benchmark.md](docs/benchmark.md) · اعتبارسنجی روی داده حسگر عمومی: [docs/validation-public-data.md](docs/validation-public-data.md)
 
-> **هشدار:** مدل‌ها روی داده مصنوعی آموزش دیده‌اند؛ پیش از استفاده عملیاتی باید با داده واقعی بازآموزی و اعتبارسنجی شوند (`ndt.train_model()`). تمام خروجی‌ها پیشنهادی هستند و تصمیم نهایی بازرسی بر عهده کارشناس ذی‌صلاح است. پیش از استقرار `SECRET_KEY` و گذرواژه‌های نمونه را تغییر دهید.
+> **هشدار:** مدل‌های NDT روی داده مصنوعی آموزش دیده‌اند؛ پیش از استفاده عملیاتی باید با داده واقعی بازآموزی و اعتبارسنجی شوند (`ndt.train_model()`). تمام خروجی‌ها پیشنهادی هستند و تصمیم نهایی بازرسی بر عهده کارشناس ذی‌صلاح است. پیش از استقرار `SECRET_KEY` و گذرواژه‌های نمونه را تغییر دهید.

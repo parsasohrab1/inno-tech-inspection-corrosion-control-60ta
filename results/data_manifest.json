@@ -1,0 +1,42 @@
+{
+  "purpose": "maturity level 5 public-data evidence for corrosion-60ta remaining-life / inspection prioritization",
+  "mutex_note": "Uses CEIT ultrasonic thickness / backwall TOF series \u2014 not PHMSA incident tables (reserved for techinco-RBI / iran-yasa sibling claims).",
+  "datasets": [
+    {
+      "id": "zenodo-13897090-uniform",
+      "role": "primary",
+      "doi": "10.5281/zenodo.13897090",
+      "url": "https://zenodo.org/records/13897090/files/UniformCorrosionExperiment_Ceit.json?download=1",
+      "filename": "UniformCorrosionExperiment_Ceit.json",
+      "license": "CC-BY-4.0",
+      "sha256": "87033b35f7964eb34265e6e4e5f0e1252b2214480b6f39871029811e3e3dbf1b",
+      "path": "data/public/UniformCorrosionExperiment_Ceit.json",
+      "bytes": 49918087,
+      "downloaded_or_verified_utc": "2026-12-15T06:57:49.120553+00:00"
+    },
+    {
+      "id": "zenodo-22673386-v212",
+      "role": "external",
+      "doi": "10.5281/zenodo.22673386",
+      "url": "https://zenodo.org/records/22673386/files/Harshlab_V212_2mm_0p7mm_pit_evolution.xlsx?download=1",
+      "filename": "Harshlab_V212_2mm_0p7mm_pit_evolution.xlsx",
+      "license": "CC-BY-4.0",
+      "sha256": "cbe5356acca40a91a4e092936378c2cda77565dab2975b2b1af14c2384fe48b4",
+      "path": "data/public/Harshlab_V212_2mm_0p7mm_pit_evolution.xlsx",
+      "bytes": 262954,
+      "downloaded_or_verified_utc": "2026-12-15T06:57:49.120958+00:00"
+    },
+    {
+      "id": "zenodo-22673386-v116",
+      "role": "external",
+      "doi": "10.5281/zenodo.22673386",
+      "url": "https://zenodo.org/records/22673386/files/Harshlab_V116_1mm_0p5mm_pit_evolution.xlsx?download=1",
+      "filename": "Harshlab_V116_1mm_0p5mm_pit_evolution.xlsx",
+      "license": "CC-BY-4.0",
+      "sha256": "3f61b44efa824a30d6edc791355bb52d6343e019a5f6647d62c7d382621baa3f",
+      "path": "data/public/Harshlab_V116_1mm_0p5mm_pit_evolution.xlsx",
+      "bytes": 259441,
+      "downloaded_or_verified_utc": "2026-12-15T06:57:49.121259+00:00"
+    }
+  ]
+}

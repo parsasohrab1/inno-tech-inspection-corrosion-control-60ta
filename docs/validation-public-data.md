@@ -1,21 +1,27 @@
-# اعتبارسنجی روی داده حسگر واقعی عمومی
+# Public-data validation (maturity level 5)
 
-**منبع:** Zenodo [13897090](https://zenodo.org/records/13897090) (CC-BY-4.0) — نمونه فولاد S355 با ضخامت ۵ mm، نزدیک ساحل، ۱۵۶ روز، ۲٬۷۱۵ اندازه‌گیری TOF اولتراسونیک (۱۳۹ روز دارای داده).
-ضخامت از TOF تصحیح‌شده با دما و با فرض ضخامت اولیه ۵ mm ساخته شد (کالیبراسیون ساده‌تر از مقاله).
+**Reproduce:** `bash scripts/run_maturity5.sh` or `cd backend && python -m app.maturity5`
 
-## نتایج
-- نرخ خوردگی (رگرسیون خطی): **۰٫۱۱۵ mm/سال** (مقاله: ۰٫۱۳۴ — اختلاف ناشی از کالیبراسیون ساده و ضخامت اولیه فرضی).
-- بک‌تست «غلتان» مدل خوردگی سامانه (بازرسی هر ۷ روز؛ پیش‌بینی ضخامت در افق‌های مختلف):
+## Datasets
 
-| افق | n | MAE مدل | MAE خط پایه (بدون تغییر) | پوشش بازه ۹۰٪ |
+| Role | Source | Licence | File | SHA-256 (prefix) |
 |---|---|---|---|---|
-| ۱۴ روز | 15 | 0.0051 mm | 0.0067 mm | 100٪ |
-| ۳۰ روز | 12 | 0.0063 mm | 0.0127 mm | 100٪ |
-| ۶۰ روز | 8 | 0.0121 mm | 0.0227 mm | 100٪ |
+| Primary | [Zenodo 13897090](https://doi.org/10.5281/zenodo.13897090) coastal S355 UT | CC-BY-4.0 | `UniformCorrosionExperiment_Ceit.json` | `87033b35…` |
+| External | [Zenodo 22673386](https://doi.org/10.5281/zenodo.22673386) HarshLab V212/V116 | CC-BY-4.0 | `Harshlab_V212_*.xlsx`, `Harshlab_V116_*.xlsx` | see `results/data_manifest.json` |
 
-## محدودیت‌ها (مهم)
-- نمونه آزمایشگاهی/حسگر ثابت با خوردگی یکنواخت تقریباً خطی؛ **تجهیز صنعتی، خوردگی موضعی (pitting)، نقاط CML متعدد و بازرسی دستی نیست**.
-- افق پیش‌بینی چند روز تا چند ماه است، نه ۵ سال؛ تعداد نمونه ارزیابی کم است (n ≤ ۱۵).
-- بازه‌های اطمینان بیش‌ازحد محافظه‌کارند (پوشش ۱۰۰٪) چون σ اندازه‌گیری مدل (۰٫۲۵ mm) برای UT دستی است، نه حسگر ثابت (نویز درون‌روزی ≈ ۰٫۰۰۲ mm).
-- **نتیجه:** منطق نرخ/پیش‌بینی روی داده حسگر واقعی بهتر از خط پایه عمل می‌کند — شاهد پشتیبان TRL 4، نه TRL 5.
-- مدل عیب NDT با این داده قابل آزمون نیست (برچسب عیب ندارد). داده TOF دوم (Zenodo 4280715، نمونه ثابت) فقط نویز حسگر را نشان می‌دهد.
+**Mutex:** CEIT ultrasonic thickness / backwall TOF series only — **not** PHMSA incident tables (sibling products).
+
+## Headline results (from last local run of `results/results.json`)
+
+- Primary 14-day thickness MAE **0.0053 mm** (90% bootstrap CI ≈ 0.0046–0.0058, n=116) vs persistence **0.0067 mm** — model beats baseline.
+- Residual-calibrated 90% interval coverage ≈ **0.87** (parametric sensor-σ coverage alone under-covers ≈0.49 — reported honestly).
+- Chronological expanding hold-out MAE ≈ **0.0017 mm** (n=14).
+- Inspection prioritization (45-day horizon, expanding prefixes + HarshLab): predicted vs actual remaining-wall Spearman **ρ≈0.78**; RL/HI urgency vs future margin **ρ≈−0.62 / −0.68** (higher urgency → thinner remaining wall).
+- HarshLab short-horizon MAE does **not** beat persistence — external transfer is weaker under local pitting dynamics.
+
+## Limits
+
+- Laboratory / field coupon monitors with nearly uniform or prepitted corrosion — **not** multi-CML industrial piping portfolios.
+- Screening `t_min` = observed minimum − 0.05 mm (not design code minimum wall).
+- Sensor measurement σ = 0.0025 mm for this study; product default 0.25 mm targets manual UT.
+- No plant deployment, closed-loop scheduling, or certified API 580/581 conformance.

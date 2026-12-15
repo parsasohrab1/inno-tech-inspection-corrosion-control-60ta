@@ -1,0 +1,643 @@
+{
+  "product_slug": "corrosion-60ta",
+  "maturity_level": 5,
+  "claim": "Validated prototype for ultrasonic thickness forecast and remaining-life / health-index inspection prioritization on public CEIT corrosion monitoring data. Not plant deployment, not API 581 conformance, not PHMSA incident RBI screening.",
+  "mutex": {
+    "vs_techinco_RBI": "Different dataset and claim: thickness/remaining-life UT screening, not RBI risk-matrix on integrity incident tables.",
+    "vs_iran_yasa": "Different dataset and claim: CEIT UT remaining-life prioritization, not risk-ranked inspection planning on PHMSA/NDE incident features."
+  },
+  "run_utc": "2026-12-15T06:57:51.747490+00:00",
+  "measurement_sigma_mm_sensor": 0.0025,
+  "datasets": [
+    {
+      "id": "zenodo-13897090-uniform",
+      "role": "primary",
+      "doi": "10.5281/zenodo.13897090",
+      "url": "https://zenodo.org/records/13897090/files/UniformCorrosionExperiment_Ceit.json?download=1",
+      "filename": "UniformCorrosionExperiment_Ceit.json",
+      "license": "CC-BY-4.0",
+      "sha256": "87033b35f7964eb34265e6e4e5f0e1252b2214480b6f39871029811e3e3dbf1b",
+      "path": "data/public/UniformCorrosionExperiment_Ceit.json",
+      "bytes": 49918087,
+      "downloaded_or_verified_utc": "2026-12-15T06:57:49.120553+00:00"
+    },
+    {
+      "id": "zenodo-22673386-v212",
+      "role": "external",
+      "doi": "10.5281/zenodo.22673386",
+      "url": "https://zenodo.org/records/22673386/files/Harshlab_V212_2mm_0p7mm_pit_evolution.xlsx?download=1",
+      "filename": "Harshlab_V212_2mm_0p7mm_pit_evolution.xlsx",
+      "license": "CC-BY-4.0",
+      "sha256": "cbe5356acca40a91a4e092936378c2cda77565dab2975b2b1af14c2384fe48b4",
+      "path": "data/public/Harshlab_V212_2mm_0p7mm_pit_evolution.xlsx",
+      "bytes": 262954,
+      "downloaded_or_verified_utc": "2026-12-15T06:57:49.120958+00:00"
+    },
+    {
+      "id": "zenodo-22673386-v116",
+      "role": "external",
+      "doi": "10.5281/zenodo.22673386",
+      "url": "https://zenodo.org/records/22673386/files/Harshlab_V116_1mm_0p5mm_pit_evolution.xlsx?download=1",
+      "filename": "Harshlab_V116_1mm_0p5mm_pit_evolution.xlsx",
+      "license": "CC-BY-4.0",
+      "sha256": "3f61b44efa824a30d6edc791355bb52d6343e019a5f6647d62c7d382621baa3f",
+      "path": "data/public/Harshlab_V116_1mm_0p5mm_pit_evolution.xlsx",
+      "bytes": 259441,
+      "downloaded_or_verified_utc": "2026-12-15T06:57:49.121259+00:00"
+    }
+  ],
+  "primary": {
+    "asset_id": "UNIFORM-S355",
+    "n_days": 139,
+    "nominal_mm": 5.0009572138313825,
+    "t_min_mm": 4.892986056571963,
+    "thickness_start_mm": 4.999714442946043,
+    "thickness_end_mm": 4.9429860565719625,
+    "forecast_backtest": {
+      "7": {
+        "horizon_days": 7,
+        "n": 123,
+        "mae_model_mm": {
+          "mean": 0.004648,
+          "ci90": [
+            0.004001,
+            0.005256
+          ],
+          "n": 123
+        },
+        "mae_persistence_mm": {
+          "mean": 0.005055,
+          "ci90": [
+            0.004407,
+            0.00569
+          ],
+          "n": 123
+        },
+        "mae_lt_only_mm": {
+          "mean": 0.004717,
+          "ci90": [
+            0.004063,
+            0.005348
+          ],
+          "n": 123
+        },
+        "interval90_coverage_parametric": 0.5203,
+        "interval90_coverage_residual_calibrated": 0.8618,
+        "residual_sd_mm": 0.006152,
+        "beats_persistence": true,
+        "beats_lt_only": true
+      },
+      "14": {
+        "horizon_days": 14,
+        "n": 116,
+        "mae_model_mm": {
+          "mean": 0.005251,
+          "ci90": [
+            0.00464,
+            0.00584
+          ],
+          "n": 116
+        },
+        "mae_persistence_mm": {
+          "mean": 0.006739,
+          "ci90": [
+            0.006049,
+            0.007411
+          ],
+          "n": 116
+        },
+        "mae_lt_only_mm": {
+          "mean": 0.005543,
+          "ci90": [
+            0.004925,
+            0.006156
+          ],
+          "n": 116
+        },
+        "interval90_coverage_parametric": 0.4914,
+        "interval90_coverage_residual_calibrated": 0.8707,
+        "residual_sd_mm": 0.006371,
+        "beats_persistence": true,
+        "beats_lt_only": true
+      },
+      "30": {
+        "horizon_days": 30,
+        "n": 100,
+        "mae_model_mm": {
+          "mean": 0.006189,
+          "ci90": [
+            0.005445,
+            0.00689
+          ],
+          "n": 100
+        },
+        "mae_persistence_mm": {
+          "mean": 0.010944,
+          "ci90": [
+            0.010157,
+            0.011711
+          ],
+          "n": 100
+        },
+        "mae_lt_only_mm": {
+          "mean": 0.006512,
+          "ci90": [
+            0.005728,
+            0.007296
+          ],
+          "n": 100
+        },
+        "interval90_coverage_parametric": 0.45,
+        "interval90_coverage_residual_calibrated": 0.89,
+        "residual_sd_mm": 0.007141,
+        "beats_persistence": true,
+        "beats_lt_only": true
+      },
+      "60": {
+        "horizon_days": 60,
+        "n": 70,
+        "mae_model_mm": {
+          "mean": 0.011732,
+          "ci90": [
+            0.009961,
+            0.013561
+          ],
+          "n": 70
+        },
+        "mae_persistence_mm": {
+          "mean": 0.022115,
+          "ci90": [
+            0.020757,
+            0.023352
+          ],
+          "n": 70
+        },
+        "mae_lt_only_mm": {
+          "mean": 0.012676,
+          "ci90": [
+            0.010972,
+            0.014551
+          ],
+          "n": 70
+        },
+        "interval90_coverage_parametric": 0.3571,
+        "interval90_coverage_residual_calibrated": 0.8571,
+        "residual_sd_mm": 0.012284,
+        "beats_persistence": true,
+        "beats_lt_only": true
+      }
+    },
+    "chronological_holdout": {
+      "train_frac": 0.7,
+      "n_eval": 14,
+      "mae_mm": {
+        "mean": 0.001686,
+        "ci90": [
+          0.001114,
+          0.002324
+        ],
+        "n": 14
+      }
+    }
+  },
+  "external": {
+    "HARSHLAB-V212": {
+      "7": {
+        "horizon_days": 7,
+        "n": 106,
+        "mae_model_mm": {
+          "mean": 0.009329,
+          "ci90": [
+            0.007473,
+            0.011271
+          ],
+          "n": 106
+        },
+        "mae_persistence_mm": {
+          "mean": 0.007465,
+          "ci90": [
+            0.006659,
+            0.008345
+          ],
+          "n": 106
+        },
+        "mae_lt_only_mm": {
+          "mean": 0.009048,
+          "ci90": [
+            0.007261,
+            0.01092
+          ],
+          "n": 106
+        },
+        "interval90_coverage_parametric": 0.4434,
+        "interval90_coverage_residual_calibrated": 0.8491,
+        "residual_sd_mm": 0.013158,
+        "beats_persistence": false,
+        "beats_lt_only": false
+      },
+      "14": {
+        "horizon_days": 14,
+        "n": 102,
+        "mae_model_mm": {
+          "mean": 0.017405,
+          "ci90": [
+            0.014199,
+            0.020513
+          ],
+          "n": 102
+        },
+        "mae_persistence_mm": {
+          "mean": 0.012403,
+          "ci90": [
+            0.011077,
+            0.013838
+          ],
+          "n": 102
+        },
+        "mae_lt_only_mm": {
+          "mean": 0.01712,
+          "ci90": [
+            0.014061,
+            0.020125
+          ],
+          "n": 102
+        },
+        "interval90_coverage_parametric": 0.3627,
+        "interval90_coverage_residual_calibrated": 0.7353,
+        "residual_sd_mm": 0.02099,
+        "beats_persistence": false,
+        "beats_lt_only": false
+      },
+      "30": {
+        "horizon_days": 30,
+        "n": 94,
+        "mae_model_mm": {
+          "mean": 0.037382,
+          "ci90": [
+            0.033396,
+            0.041194
+          ],
+          "n": 94
+        },
+        "mae_persistence_mm": {
+          "mean": 0.012915,
+          "ci90": [
+            0.011088,
+            0.014775
+          ],
+          "n": 94
+        },
+        "mae_lt_only_mm": {
+          "mean": 0.036803,
+          "ci90": [
+            0.032811,
+            0.040695
+          ],
+          "n": 94
+        },
+        "interval90_coverage_parametric": 0.1809,
+        "interval90_coverage_residual_calibrated": 0.4043,
+        "residual_sd_mm": 0.023852,
+        "beats_persistence": false,
+        "beats_lt_only": false
+      }
+    },
+    "HARSHLAB-V116": {
+      "7": {
+        "horizon_days": 7,
+        "n": 80,
+        "mae_model_mm": {
+          "mean": 0.00773,
+          "ci90": [
+            0.003841,
+            0.011759
+          ],
+          "n": 80
+        },
+        "mae_persistence_mm": {
+          "mean": 0.007368,
+          "ci90": [
+            0.00358,
+            0.011326
+          ],
+          "n": 80
+        },
+        "mae_lt_only_mm": {
+          "mean": 0.007762,
+          "ci90": [
+            0.003886,
+            0.011778
+          ],
+          "n": 80
+        },
+        "interval90_coverage_parametric": 0.7,
+        "interval90_coverage_residual_calibrated": 0.95,
+        "residual_sd_mm": 0.02364,
+        "beats_persistence": false,
+        "beats_lt_only": true
+      },
+      "14": {
+        "horizon_days": 14,
+        "n": 73,
+        "mae_model_mm": {
+          "mean": 0.010422,
+          "ci90": [
+            0.006257,
+            0.014924
+          ],
+          "n": 73
+        },
+        "mae_persistence_mm": {
+          "mean": 0.008536,
+          "ci90": [
+            0.004284,
+            0.012916
+          ],
+          "n": 73
+        },
+        "mae_lt_only_mm": {
+          "mean": 0.010265,
+          "ci90": [
+            0.006101,
+            0.014702
+          ],
+          "n": 73
+        },
+        "interval90_coverage_parametric": 0.411,
+        "interval90_coverage_residual_calibrated": 0.9452,
+        "residual_sd_mm": 0.025265,
+        "beats_persistence": false,
+        "beats_lt_only": false
+      },
+      "30": {
+        "horizon_days": 30,
+        "n": 57,
+        "mae_model_mm": {
+          "mean": 0.016562,
+          "ci90": [
+            0.011673,
+            0.022262
+          ],
+          "n": 57
+        },
+        "mae_persistence_mm": {
+          "mean": 0.011539,
+          "ci90": [
+            0.006891,
+            0.01697
+          ],
+          "n": 57
+        },
+        "mae_lt_only_mm": {
+          "mean": 0.016035,
+          "ci90": [
+            0.010989,
+            0.021727
+          ],
+          "n": 57
+        },
+        "interval90_coverage_parametric": 0.1053,
+        "interval90_coverage_residual_calibrated": 0.9298,
+        "residual_sd_mm": 0.029421,
+        "beats_persistence": false,
+        "beats_lt_only": false
+      }
+    }
+  },
+  "prioritization": {
+    "n_campaign_windows": 10,
+    "evaluation": {
+      "horizon_days": 45,
+      "n_units_scored": 12,
+      "ranking": {
+        "predicted_vs_actual_thickness": {
+          "spearman_rho": 0.7762,
+          "p_value": 0.002992863680185982,
+          "n": 12
+        },
+        "predicted_vs_realized_loss": {
+          "spearman_rho": -0.2028,
+          "p_value": 0.5273023541661079,
+          "n": 12
+        },
+        "rl_urgency_vs_future_margin": {
+          "spearman_rho": -0.6224,
+          "p_value": 0.030675895061640146,
+          "n": 12
+        },
+        "hi_urgency_vs_future_margin": {
+          "spearman_rho": -0.6783,
+          "p_value": 0.015317329053281715,
+          "n": 12
+        }
+      },
+      "note": "Primary ranking target is remaining wall thickness / margin at the horizon. rl/hi urgency should be negatively correlated with future margin (higher urgency \u2192 thinner remaining wall).",
+      "rows": [
+        {
+          "asset_id": "UNIFORM-T00",
+          "realized_loss_mm": 0.01514,
+          "predicted_loss_mm": 0.00744,
+          "predicted_thickness_mm": 4.98795,
+          "actual_thickness_mm": 4.98026,
+          "future_margin_mm": 0.08727,
+          "urgency_rl": 0.58824,
+          "urgency_hi": 0.44,
+          "corrosion_rate": 0.0604,
+          "remaining_life_years": 1.7,
+          "health_index": 0.56
+        },
+        {
+          "asset_id": "UNIFORM-T01",
+          "realized_loss_mm": 0.02491,
+          "predicted_loss_mm": 0.00893,
+          "predicted_thickness_mm": 4.98904,
+          "actual_thickness_mm": 4.97306,
+          "future_margin_mm": 0.08007,
+          "urgency_rl": 0.68966,
+          "urgency_hi": 0.433,
+          "corrosion_rate": 0.0725,
+          "remaining_life_years": 1.45,
+          "health_index": 0.567
+        },
+        {
+          "asset_id": "UNIFORM-T02",
+          "realized_loss_mm": 0.01028,
+          "predicted_loss_mm": 0.01111,
+          "predicted_thickness_mm": 4.97622,
+          "actual_thickness_mm": 4.97705,
+          "future_margin_mm": 0.08406,
+          "urgency_rl": 0.95238,
+          "urgency_hi": 0.496,
+          "corrosion_rate": 0.0902,
+          "remaining_life_years": 1.05,
+          "health_index": 0.504
+        },
+        {
+          "asset_id": "UNIFORM-T03",
+          "realized_loss_mm": 0.01961,
+          "predicted_loss_mm": 0.01237,
+          "predicted_thickness_mm": 4.97412,
+          "actual_thickness_mm": 4.96688,
+          "future_margin_mm": 0.07389,
+          "urgency_rl": 1.07527,
+          "urgency_hi": 0.503,
+          "corrosion_rate": 0.1004,
+          "remaining_life_years": 0.93,
+          "health_index": 0.497
+        },
+        {
+          "asset_id": "UNIFORM-T04",
+          "realized_loss_mm": 0.01999,
+          "predicted_loss_mm": 0.01313,
+          "predicted_thickness_mm": 4.97166,
+          "actual_thickness_mm": 4.9648,
+          "future_margin_mm": 0.07181,
+          "urgency_rl": 1.16279,
+          "urgency_hi": 0.513,
+          "corrosion_rate": 0.1066,
+          "remaining_life_years": 0.86,
+          "health_index": 0.487
+        },
+        {
+          "asset_id": "UNIFORM-T05",
+          "realized_loss_mm": 0.01487,
+          "predicted_loss_mm": 0.01475,
+          "predicted_thickness_mm": 4.96273,
+          "actual_thickness_mm": 4.96261,
+          "future_margin_mm": 0.06962,
+          "urgency_rl": 1.40845,
+          "urgency_hi": 0.554,
+          "corrosion_rate": 0.1197,
+          "remaining_life_years": 0.71,
+          "health_index": 0.446
+        },
+        {
+          "asset_id": "UNIFORM-T06",
+          "realized_loss_mm": 0.00794,
+          "predicted_loss_mm": 0.0162,
+          "predicted_thickness_mm": 4.95837,
+          "actual_thickness_mm": 4.96663,
+          "future_margin_mm": 0.07365,
+          "urgency_rl": 1.6129,
+          "urgency_hi": 0.57,
+          "corrosion_rate": 0.1315,
+          "remaining_life_years": 0.62,
+          "health_index": 0.43
+        },
+        {
+          "asset_id": "UNIFORM-T07",
+          "realized_loss_mm": 0.00113,
+          "predicted_loss_mm": 0.01646,
+          "predicted_thickness_mm": 4.95458,
+          "actual_thickness_mm": 4.96991,
+          "future_margin_mm": 0.07693,
+          "urgency_rl": 1.72414,
+          "urgency_hi": 0.589,
+          "corrosion_rate": 0.1336,
+          "remaining_life_years": 0.58,
+          "health_index": 0.411
+        },
+        {
+          "asset_id": "UNIFORM-T08",
+          "realized_loss_mm": 0.01775,
+          "predicted_loss_mm": 0.01662,
+          "predicted_thickness_mm": 4.95776,
+          "actual_thickness_mm": 4.95663,
+          "future_margin_mm": 0.06364,
+          "urgency_rl": 1.66667,
+          "urgency_hi": 0.572,
+          "corrosion_rate": 0.1349,
+          "remaining_life_years": 0.6,
+          "health_index": 0.428
+        },
+        {
+          "asset_id": "UNIFORM-T09",
+          "realized_loss_mm": 0.02562,
+          "predicted_loss_mm": 0.01581,
+          "predicted_thickness_mm": 4.96059,
+          "actual_thickness_mm": 4.95077,
+          "future_margin_mm": 0.05779,
+          "urgency_rl": 1.53846,
+          "urgency_hi": 0.561,
+          "corrosion_rate": 0.1283,
+          "remaining_life_years": 0.65,
+          "health_index": 0.439
+        },
+        {
+          "asset_id": "HARSHLAB-V212",
+          "realized_loss_mm": 0.00823,
+          "predicted_loss_mm": 0.02828,
+          "predicted_thickness_mm": 4.88494,
+          "actual_thickness_mm": 4.90498,
+          "future_margin_mm": 0.06014,
+          "urgency_rl": 3.33333,
+          "urgency_hi": 0.694,
+          "corrosion_rate": 0.2295,
+          "remaining_life_years": 0.3,
+          "health_index": 0.306
+        },
+        {
+          "asset_id": "HARSHLAB-V116",
+          "realized_loss_mm": -0.00339,
+          "predicted_loss_mm": 0.00929,
+          "predicted_thickness_mm": 4.8437,
+          "actual_thickness_mm": 4.85638,
+          "future_margin_mm": 0.05624,
+          "urgency_rl": 1.42857,
+          "urgency_hi": 0.579,
+          "corrosion_rate": 0.0754,
+          "remaining_life_years": 0.7,
+          "health_index": 0.421
+        }
+      ]
+    }
+  },
+  "figures": [
+    "figures/fig_thickness_forecast.png",
+    "figures/fig_prioritization_spearman.png",
+    "figures/fig_external_mae.png"
+  ],
+  "headline": {
+    "primary_14d_mae_model_mm": {
+      "mean": 0.005251,
+      "ci90": [
+        0.00464,
+        0.00584
+      ],
+      "n": 116
+    },
+    "primary_14d_mae_persistence_mm": {
+      "mean": 0.006739,
+      "ci90": [
+        0.006049,
+        0.007411
+      ],
+      "n": 116
+    },
+    "primary_14d_beats_persistence": true,
+    "primary_14d_interval90_coverage_parametric": 0.4914,
+    "primary_14d_interval90_coverage_calibrated": 0.8707,
+    "prioritization_spearman_predicted_vs_actual_thickness": {
+      "spearman_rho": 0.7762,
+      "p_value": 0.002992863680185982,
+      "n": 12
+    },
+    "prioritization_spearman_rl_vs_margin": {
+      "spearman_rho": -0.6224,
+      "p_value": 0.030675895061640146,
+      "n": 12
+    },
+    "prioritization_spearman_hi_vs_margin": {
+      "spearman_rho": -0.6783,
+      "p_value": 0.015317329053281715,
+      "n": 12
+    }
+  },
+  "limits": [
+    "Public datasets are coastal/field coupon or prepitted plate UT monitors \u2014 not multi-CML plant piping portfolios.",
+    "Remaining-life uses a screening t_min = observed_min \u2212 0.05 mm; not code-minimum wall from design drawings.",
+    "Temporal campaign windows are segments of one coupon; ranking metrics are software-methods evidence, not fleet deployment KPIs.",
+    "Default product MEAS_SIGMA=0.25 mm targets manual UT; this study uses sensor-calibrated 0.0025 mm for fixed nodes.",
+    "No closed-loop inspection scheduling or certified API 580/581 conformance is claimed."
+  ]
+}
